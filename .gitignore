@@ -52,3 +52,7 @@ examples/RainyBenard/simulations_v2/Convergence test/*
 !examples/RainyBenard/simulations_v2/coarse_gauss.py
 !examples/RainyBenard/simulations_v2/v036 coarse stencil CNN.py
 !examples/RainyBenard/simulations_v2/v036 evaluate.py
+# Steps 2b-2d: closed-form references and v037 stencil CNNs on Pi_cond, Pi_adv, Pi_diff at r = 4, 8, 16 (outputs in simulations_v2/v037/ stay ignored)
+!examples/RainyBenard/simulations_v2/coarse_models.py
+!examples/RainyBenard/simulations_v2/v037 coarse stencil CNN.py
+!examples/RainyBenard/simulations_v2/v037 evaluate.py
