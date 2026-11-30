@@ -46,3 +46,5 @@ examples/RainyBenard/simulations_v2/Convergence test/*
 !examples/RainyBenard/simulations_v2/v034 evaluate.py
 # v035 stencil CNN: the whole source term Q = Q_d + Q_c (outputs in simulations_v2/v035/ stay ignored)
 !examples/RainyBenard/simulations_v2/v035 stencil CNN.py
+# coarse-graining in y and the exact closure terms (outputs in simulations_v2/coarse/ stay ignored)
+!examples/RainyBenard/simulations_v2/coarse_grain.py

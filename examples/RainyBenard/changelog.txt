@@ -5,6 +5,45 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-11-30  Coarse-graining in y and the exact closure terms of the buoyancy equation (Step 1: data only)
+--------------------------------------------------------------------------------------------------------
+- Agreed with the user (2026-11-30): filter in y only, ratios r = 4, 8, 16, outputs in a separate folder. New:
+  simulations_v2/coarse_grain.py (read-only on the runs; reuses the stencils of postprocess.py) and its test
+  simulations_v2/tests/test_coarse_grain.py (9 tests, pass: tmp/coarse_grain/test_coarse_grain_3.log). Outputs
+  simulations_v2/coarse/<run>/coarse_r{4,8,16}.npz + coarse.txt for the 8 training and 2 test runs (306 frames each:
+  25..748 and 811..1000, every 3rd, as v033/v034; float32 fields, 18 GB, chowned to the user) and
+  simulations_v2/coarse/report/ (summary.txt, coarse_profiles.png). Logs: tmp/coarse_grain/full.log (7 runs),
+  full_2.log (3 runs + report, EXIT 0); pilot tmp/coarse_grain/pilot/ (Ra 1e8, 6 frames).
+- Method ("discretise first, filter next", van Gastelen, Edeling & Sanderse 2024, JCP 508, 113003, eqs. 23-24):
+  W F_h = F_H(b_bar, q_bar, w_bar, v^H) + Pi_adv + Pi_diff + Pi_cond, with W the box average over r columns, w
+  averaged over the coarse cell, v taken on the coarse faces (v^H_J = v_{rJ}: face averaging, Agdestein & Sanderse,
+  JCP, doi:10.1016/j.jcp.2024.113577, eq. 13), F_H the solver's stencils on the coarse grid. Stored: coarse fields,
+  the three closure terms, the resolved coarse terms, the subgrid fluxes tau^z, tau^y (Pi_adv = -div tau), RMS
+  profiles. Horizontal-only coarse-graining at several factors as in Yuval & O'Gorman 2020 (Nat. Commun. 11, 3295).
+- Checks (all runs, every frame, float64): Pi_adv = -div tau, W D_h = D_H, box sums of Pi_adv and Pi_diff = 0, all
+  <= 5.5e-11 of the operand size; fine divergence RMS(D_h)/RMS(dw/dz) <= 5.4e-15; w = 0 on the walls in every movie;
+  b_bar >= 0.0059. Tests also compare with closed forms: a y-Fourier mode gives Pi_diff = kappa (lambda_h - lambda_H)
+  b_bar' (lambda = -(4/Delta^2) sin^2(theta/2)); a half-saturated cell gives Pi_cond = (gamma/tau) a/2.
+- Results [from DNS], rho_k = RMS(Pi_k)/RMS(W F_h) over frames, rows and coarse columns, r = 4 / 8 / 16:
+  rho_adv 0.09-0.41 / 0.29-0.53 / 0.47-0.71, rising with Ra; rho_diff 0.10 / 0.19 / 0.36 at Ra 1e6, <= 0.03 for
+  Ra >= 2.5e7; rho_cond 0.07-0.23 / 0.19-0.61 / 0.38-1.55, largest at Ra 1e6; rho_Pi 0.17-0.43 / 0.39-0.74 / 0.63-1.77.
+  Share of the box-integrated latent heating missed by C(b_bar, q_bar), sum Pi_cond / sum W C: 0.15-5 % / 0.5-23 % /
+  2-64 %, rising with Ra (largest at Ra 1.5e8). RMS profiles (r = 8): Pi_adv peaks at z = 0.92-0.97, Pi_cond at
+  z = 0.69-0.86. Quiet frames (max|w_bar| < 0.1 of its median) only at Ra >= 2.5e7: 21, 56, 67, 39 of 306
+  (Ra 2.5e7, 5e7, 1e8, 1.5e8), consistent with the quiet intervals in handover sec. 4
+  (tmp/coarse_grain/quiet_and_profiles.log).
+- Hypotheses (not checked): Pi_cond takes both signs at low Ra (large RMS, small integrated share) and is mostly
+  positive at high Ra (thin saturated plumes inside subsaturated coarse cells); the sign is not fixed by the maths:
+  max(s,0) is convex, so mean(sH(s)) >= max(mean s, 0), but q_s is convex in b, so s_hat >= mean s as well (Jensen).
+- Fixes during the run: (1) the independent review (subagent) found that max(0, nan) = 0 in Python lets a NaN pass
+  the checks; frames with non-finite values now stop the run (test 8). (2) The first full run stopped Ra 5e7, 1e8,
+  1.5e8 before writing (checks 1.4e-10-9.3e-10 > 1e-10): the checks were divided by the result (max|Pi_adv|,
+  sum|Pi_diff|), which is ~1e-8 in quiet frames; the error was the float64 floor (0.5-1.3 eps * max flux/Delta,
+  tmp/coarse_grain/diag_checks_1e8.log). Now divided by the operand size (fluxes; sum W|kappa L_h b|), test 9; the
+  three runs were rerun. The 7 earlier runs were kept (their arrays do not depend on the check; their stored chk_*
+  use the earlier definition and are <= 5.5e-11; coarse.txt records the script md5 of each version).
+- The figure was not inspected visually (no access to the device folder); its data were checked via summary.txt.
+
 2026-11-30  Fourier probe of the stencil CNNs (v034 Q_d_b, Q_d_a, C4; v033 Q_d_b as contrast)
 ----------------------------------------------------------------------------------------------
 - Agreed with the user (2026-11-30): how the trained networks respond to a wave added to real DNS frames, against
