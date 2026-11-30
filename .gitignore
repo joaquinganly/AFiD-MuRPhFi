@@ -48,3 +48,7 @@ examples/RainyBenard/simulations_v2/Convergence test/*
 !examples/RainyBenard/simulations_v2/v035 stencil CNN.py
 # coarse-graining in y and the exact closure terms (outputs in simulations_v2/coarse/ stay ignored)
 !examples/RainyBenard/simulations_v2/coarse_grain.py
+# Step 2a: Gaussian reference and v036 stencil CNN on the coarse Pi_cond (outputs in simulations_v2/v036/ and coarse/ stay ignored)
+!examples/RainyBenard/simulations_v2/coarse_gauss.py
+!examples/RainyBenard/simulations_v2/v036 coarse stencil CNN.py
+!examples/RainyBenard/simulations_v2/v036 evaluate.py
