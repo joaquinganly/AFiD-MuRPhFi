@@ -5,6 +5,46 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-01  Discovery test of the Pi_cond network (r = 8): the implied cloud fraction (cloud_fraction_probe.py)
+----------------------------------------------------------------------------------------------------------------
+- Agreed with the user (2026-12-01): test which sub-grid physics the coarse condensation network learned, starting
+  with Pi_cond at r = 8 (the v036 models). New: simulations_v2/diagnostics/cloud_fraction_probe.py (read-only on the
+  models, coarse files and runs) and tests/test_cloud_fraction_probe.py (5 tests, pass: tmp/cloud_fraction/test.log).
+  Output simulations_v2/v037/r8/Pi_cond_cloud_fraction/ (summary.txt, cloud_fraction.npz, cloud_fraction.png); run
+  log tmp/cloud_fraction/full.log (33 s, EXIT 0).
+- Method [math]: shift q -> q + delta everywhere (b fixed); implied cloud fraction a = (tau/gamma) dT/ddelta of the
+  total coarse condensation T of each model: filtered DNS f_sat = (1/r) sum_j H(s_ij) [from DNS]; no closure H(s_hat)
+  (zero-information baseline); Gaussian Phi(mu/sigma_s) = P(s > 0) for s ~ N(mu, sigma_s^2) (dG/dmu = Phi; scheme of
+  Sommeria & Deardorff 1977 and Mellor 1977) [model using the DNS mu, sigma_s: an oracle-informed reference; the
+  network sees only b_bar, s_hat]; network H(s_hat) + (tau/gamma) J_sum, J_sum the derivative of Pi_hat along a
+  uniform shift of its s_hat input, by forward-mode AD (Baydin et al. 2018, JMLR 18(153), sec. 3.1;
+  tf.autodiff.ForwardAccumulator). Validation block (64 frames), interior rows (the wall ghost moves by -delta; test
+  A), all coarse columns. e_P = RMS of (a - f_sat) over the partly saturated cells P (0 < f_sat < 1), e_F over the
+  others. TF32 off.
+- Checks: s_hat, mu, sigma_s recomputed from the movie equal the stored coarse and Gaussian files to 3.1e-8 - 5.6e-8.
+- Results (10 runs, seeds 42, 43, 44) [model vs DNS]: P holds 0.5 - 1.3 % of the cells (about 10 000 - 26 000 per
+  run). e_P: no closure 0.35 - 0.40, Gaussian 0.13 - 0.18, network 0.31 - 0.36 (every seed and run, test runs
+  included). e_F: Gaussian 0.002 - 0.005, network 0.002 - 0.007. Bin means against x = mu/sigma_s, ranges over runs:
+  x = -1: f_sat 0.21 - 0.26, Phi 0.16, network 0.04 - 0.06; x = 0: f_sat 0.68 - 0.72, Phi 0.50, network 0.44 - 0.52;
+  x = +1: f_sat 0.87 - 0.89, Phi 0.84, network 0.88 - 0.96. The network's implied cloud fraction is a slightly
+  smoothed step close to the no-closure H(s_hat), much narrower than the DNS saturated fraction.
+- [from DNS] f_sat > Phi(mu/sigma_s) for x in [-1, 0] in every run (0.68 - 0.72 at x = 0: more than half of the fine
+  values are saturated where their mean is zero, so their median exceeds their mean).
+- TF32: the network eps recomputed with TF32 off differs from v036/evaluation by <= 2.4e-4 and from
+  v037/r8/Pi_cond_evaluation by <= 8.4e-4. "v036 evaluate.py" and "v037 evaluate.py" never call configure_gpu, so both
+  evaluations ran with TF32 on (CLAUDE.md sec. 4 requires it off); this explains the 1.0e-3 difference in the Steps
+  2b-2d entry (its hypothesis 5). Not fixed: needs the user's go.
+- Hypotheses (not checked): the network fits the values of Pi_cond (its loss is the MSE of values) without the
+  derivative that partial cloudiness implies, and its value accuracy comes from cells other than the partly saturated
+  ones (testable by splitting eps by cell set); the within-cell distribution of s is skewed (median above mean near
+  saturation), as reported for sub-grid PDFs (Naumann, Seifert & Mellado 2013, GMD 6, 1641).
+- Independent review (subagent, code in its prompt): no unit or derivative errors. Applied: the Gaussian is labelled an
+  oracle-informed reference and H(s_hat) the zero-information baseline. Not applied: its claim that the wall ghost
+  moves by +delta (it moves by -delta, checked on a linear model by test A; rows 1 and NZ-2 use no ghost value).
+  Proposed to the user as follow-ups: centre-tap vs neighbour split of J_sum, eps split by cell set, bootstrap over
+  frames.
+- The figure was not inspected visually (no access to the device folder); its data were checked via summary.txt.
+
 2026-12-01  Steps 2b-2d: stencil CNNs for Pi_adv, Pi_diff, Pi_cond at r = 4, 8, 16 (v037; Pi_cond r = 8 is v036)
 -----------------------------------------------------------------------------------------------------------------
 - Agreed with the user (2026-11-30): 2b (Pi_adv), 2c (Pi_diff), 2d (all three terms at r = 4, 8, 16), run unattended
