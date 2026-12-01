@@ -5,6 +5,59 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-01  Discovery tests, part 2 (r = 8): Pi_cond follow-ups 1-3; wave-response test of the Pi_adv and Pi_diff networks
+---------------------------------------------------------------------------------------------------------------------------
+- Agreed with the user (2026-12-01): follow-ups 1-3 of the Pi_cond test, then the same test for Pi_adv and Pi_diff; r = 8
+  only, and stop there. New: simulations_v2/diagnostics/cloud_fraction_followup.py, diagnostics/wave_response_probe.py,
+  tests/test_cloud_fraction_followup.py (5 tests) and tests/test_wave_response_probe.py (6 tests) (pass:
+  tmp/pi_discovery/test_cloud_fraction_followup_2.log, test_wave_response_probe.log). Outputs in simulations_v2/v037/r8/:
+  Pi_cond_cloud_fraction_followup_2/ (summary.txt, followup.npz, sensitivity_split.png), Pi_diff_wave_response/ and
+  Pi_adv_wave_response/ (summary.txt, wave_response.npz, wave_response.png); logs tmp/pi_discovery/followup_2.log,
+  wave_Pi_diff.log, wave_Pi_adv.log (EXIT 0). Pi_cond_cloud_fraction_followup/ (first run) is superseded: items 1-2
+  identical, NaN bootstrap intervals for Ra 1.5e8 (resamples without a partly saturated cell; now left out and counted:
+  7 of 2000 for Ra 1.5e8, 0 elsewhere). All data checks (s_hat, mu, sigma_s, b_bar, w_bar recomputed from the movies vs
+  the stored files): 3.1e-8 - 5.6e-8. TF32 off.
+- Pi_cond follow-ups (v036 models, 64 validation frames, interior rows) [model vs DNS]:
+  1. Partly saturated cells P (0 < f_sat < 1) are 0.5 - 1.3 % of the cells but hold 61 - 93 % of sum Pi_cond^2 (clear
+     cells hold none). Relative value error on P: network 0.17 - 0.65 (training runs; test runs 0.26, 0.74), Gaussian
+     0.48 - 0.79 (0.24 for Ra 1.5e8); on saturated cells S: network 0.19 - 0.70, Gaussian 0.01 - 0.09 (6 - 38 % of the
+     network's squared error). The network's value accuracy is in P, which refutes the hypothesis of the previous entry.
+  2. Share of the needed humidity slope D = f_sat - H(s_hat) delivered over P: g = sum (tau/gamma) J_sum D / sum D^2 =
+     0.08 - 0.20 (every run and seed; perfect 1), own cell g_c = 0.03 - 0.06, 8 neighbours g_n = 0.05 - 0.14 (g_n/g =
+     0.59 - 0.71).
+  3. Moving-block bootstrap (blocks of 7 frames, 2000 resamples; block resampling for stationary, weakly dependent
+     series: Kuensch 1989, Ann. Statist. 17, 1217-1241): 95 % intervals of e_P(no closure) - e_P(network) 0.018 - 0.064,
+     excluding 0 in every run and seed; of g 0.06 - 0.24. About 9 independent blocks: the intervals are approximate.
+- Wave-response test (16 validation frames per run, cos and sin phases, interior rows; theta = k r dy = 0.20, 0.39,
+  0.79, 1.57, 2.36) [model vs DNS]; eps_k, g_k as in the script; cosine c_k = g_k / sqrt(q_k), q_k = eps_k^2 + 2 g_k - 1
+  = sum R_M^2 / sum R^2:
+  Pi_diff: Taylor eps_k 0.005, 0.020, 0.079, 0.29, 0.54 (g_k 0.995 - 0.46; cosine 1.000). Network eps_k 114 - 305,
+  15 - 39, 2.8 - 5.6, 0.92 - 1.24, 0.94 - 1.00; cosine -0.12 to +0.10 at theta = 0.20, -0.43 to +0.52 at 2.36; g_k < 0
+  for one seed in each run (10 of 30 run-seed pairs). Its response at theta = 0.20 is 0.36 - 1.11 times the coarse
+  model's own resolved diffusion L_H delta b_bar there, the exact closure response 0.0032 times it.
+  Pi_adv: gradient model eps_k 0.06 - 0.79, 0.04 - 0.61, 0.12 - 0.29, 0.42, 0.76 (g_k 0.32 - 0.98, 0.58 - 0.97,
+  0.81 - 0.88, 0.58, 0.24 - 0.25; cosine 0.63 - 1.00, >= 0.97 for theta >= 0.79). Network eps_k 1.7 - 15.6, 1.0 - 5.6,
+  0.99 - 1.55, 0.98 - 1.00, 0.99 - 1.00; g_k 0.27 - 2.85, 0.05 - 1.48, 0.01 - 0.36, 0.002 - 0.06, 0.000 - 0.015;
+  cosine 0.10 - 0.41 (no sign changes); response magnitude sqrt(q) 1.4 - 17 times the exact one at theta = 0.20, at most
+  0.08 times it at theta = 2.36.
+- Verification of the derivatives on the trained models (tmp/pi_discovery/check_review.py, check_review_2.py and logs):
+  central finite differences through the full wrapper (normalisation included) converge to the forward-mode derivatives
+  as h decreases, at about sqrt(h) (piecewise-linear ReLU networks: cells crossing a kink), until float32 round-off:
+  relative difference Pi_diff 0.38, 0.13, 0.041 (h = 1e-2, 1e-3, 1e-4), Pi_adv 0.14, 0.040, 0.0068, 0.0061 (1e-5),
+  Pi_cond uniform shift 0.91, 0.49, 0.18, 0.056. No h-independent offset, so no scale-factor error.
+- Hypotheses (not checked): Pi_diff: the network's linearised operator at a cell is a state-dependent 3-point stencil in y
+  ([math]: a symmetric three-point stencil c0 + 2 c1 cos theta has leading term -c1 theta^2 and no theta^4 term unless
+  c1 = 0, so it cannot represent the five-point D_y^4 of the Taylor model); the seeds differ even in the sign of the
+  in-phase part, so this response is not a property of the physics (Rashomon effect: Breiman 2001, Stat. Sci. 16,
+  199-231). Pi_adv, Pi_cond: the networks' value accuracy rests on dependences other than the probed input (velocities;
+  b_bar and the neighbourhood).
+- Independent review (subagent, code and results in its prompt): no maths, sign or unit errors. Applied: the per-seed
+  signs and cosines, the size relative to the resolved diffusion, the finite-difference verification, the S-cell result,
+  the per-run g_n/g, the bootstrap caveat. Not applicable (the reviewer had only a summary): stacked 3 x 3 layers (the
+  network has one 3 x 3 layer, then 1 x 1 layers; receptive field exactly 3 x 3); scores against the reference (they are
+  against the exact response); e_P versus eps (different quantities).
+- The figures were not inspected visually (no access to the device folder); their data were checked via summary.txt.
+
 2026-12-01  Discovery test of the Pi_cond network (r = 8): the implied cloud fraction (cloud_fraction_probe.py)
 ----------------------------------------------------------------------------------------------------------------
 - Agreed with the user (2026-12-01): test which sub-grid physics the coarse condensation network learned, starting
