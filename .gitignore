@@ -56,3 +56,6 @@ examples/RainyBenard/simulations_v2/Convergence test/*
 !examples/RainyBenard/simulations_v2/coarse_models.py
 !examples/RainyBenard/simulations_v2/v037 coarse stencil CNN.py
 !examples/RainyBenard/simulations_v2/v037 evaluate.py
+# v038 stencil CNN: Q_d without Ra, and with Ra and Pr (outputs in simulations_v2/v038/ stay ignored)
+!examples/RainyBenard/simulations_v2/v038 stencil CNN.py
+!examples/RainyBenard/simulations_v2/v038 evaluate.py

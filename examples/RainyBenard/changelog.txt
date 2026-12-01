@@ -5,6 +5,50 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-01  v038 (Q_d without Ra; with Ra and Pr): scripts, tests, training queue; presentation figures; v034 Q_c_C4 diagnostic
+------------------------------------------------------------------------------------------------------------------------------
+- Agreed with the user (2026-12-01, preparation of the supervisor meeting): (1) two more Q_d configurations of the v034
+  whitened stencil CNN, first priority; (2) copies of tmp/ figures in the repository; (3) the C4 error-location diagnostic
+  on v034; (4) three presentation figures. The U-Net on the v2 data (v030 architecture, v034 setup, pilot first) comes
+  after v038.
+- simulations_v2/"v038 stencil CNN.py" (new; imports "v034 stencil CNN.py" as v036 does): configurations Q_d_noRa
+  (b -> Q_d) and Q_d_RaPr (b, log10_Ra, Pr -> Q_d), whitened 3 x 3 b patch (as v034 Q_d_a, Q_d_b); every other setting
+  is v034's. Pr enters as its raw value 1: it is constant over the runs, so its z-score is undefined and v034's
+  _mean_std would turn it into a channel of zeros (config.json "raw_inputs"). Trainable parameters 6657 (Q_d_noRa, as
+  v034 Q_d_b) and 6721 (Q_d_RaPr). Test tests/test_v038.py (38 checks; pass: tmp/v038/test_v038.log).
+  Queue tmp/v038/run_v038_queue.sh (copy of the v034 queue: one log per model tmp/v038/<config>_seed<s>.log, queue.log,
+  pauses before a model that may not fit in the 240-min limit of one Docker call); started 16:46 UTC, Q_d_noRa first.
+  Outputs simulations_v2/v038/<config>/.
+- Independent review of the wrapper (subagent, code in its prompt): no finding applies (v034 already whitens both Q_d
+  configurations; main() selects the configuration from argv; v034 holds no aliases of the replaced functions).
+  Not applied yet: an assertion that Pr is constant over the training runs (it is 1 in every bou.in).
+- simulations_v2/"v038 evaluate.py" (new; test tests/test_v038_evaluate.py, 12 checks; pass:
+  tmp/v038/test_v038_evaluate.log), to run after the training: per model, seed, run and set, e and
+  kappa^ = sum Q^ psi / sum psi^2 (psi = Q_d / kappa = Lap b [DNS]) for v038 and v034 Q_d_a; single-kappa reference
+  Q^ = c* Lap b, c* = sum kappa^-1 / sum kappa^-2 = 1.6385e-4 over the 8 training runs [no network], so that
+  e_r = |c*/kappa_r - 1| = 0.84, 0.63, 0.55, 0.48, 0.32, 0.18, 0.16, 0.64 (Ra 1e6 ... 1e8) and 0.52, 1.01 (test runs).
+- Copies (cp -n -p; nothing moved or deleted) of tmp/v2_checks/{w_hovmoller,ke_timeseries,m_budget,b_t1000}.png and
+  summary.txt, tmp/convergence/masked_convergence_Ra_1e8_Pr_1.png and masked_convergence_run2.log into
+  simulations_v2/figures/checks/ (owned by the user), so that they can be opened outside tmp/.
+- simulations_v2/diagnostics/v034_qc_diagnostics.py (new): the Q_c part of diagnostics/v033_diagnostics.py (functions
+  unchanged) on v034 Q_c_C4; output simulations_v2/v034/diagnostics_qc/ (summary.txt, qc_diagnostics_data.npz,
+  Qc_C4_learned_function.png, Qc_C4_cumulative_error.png); log tmp/v038/v034_qc_diagnostics.log (5.4 min, CPU, EXIT 0).
+  Check: its e per seed equals v034/evaluation (test run Ra 8.7e6: 2.123e-2, 2.658e-2, 2.555e-2). Result [model vs DNS]:
+  share of the squared error (mean over the seeds) in cells with |s| < 1e-2: 0.909 (Ra 1e6) to 0.985 (Ra 2.5e7) over
+  the validation blocks and the test runs (v033: 0.94 - 0.99); |s| < 1e-3: 0.20 - 0.62.
+- simulations_v2/diagnostics/presentation_figures.py (new): three figures redrawn from stored results only, into
+  simulations_v2/figures/presentation/ (presentation_stencils.png, presentation_whitening.png,
+  presentation_physics_given.png; plotted numbers in presentation_data.json); logs tmp/v038/presentation_figures.log,
+  presentation_figures_2.log. The first render (16:59) had no legend entries for the e = 1 line and for the path and
+  minimum of the schematic (CLAUDE.md sec. 12); script fixed, first render moved to tmp/v038/presentation_first_render/,
+  figures redrawn (md5 fcc2cb230daa57a0f0a096fe28035da0, ca5c1e9f09d20e5800e6881a91acf84b, 4a378654c3789df57166df0c387ee627).
+- Correction to the handover (sec. 7.12 follow-up; to be applied with its next update): "C1. Every slope is at most 0.013
+  in magnitude" - v034/xai/summary_qc_jacobian.txt gives pooled centre medians up to 0.024 (dQ^_c/dq) and 0.028
+  (dQ^_c/dz) for v034 Q_c_C1 seed 42. The conclusion (about 1000 times below the exact 20 and 75.6) is unchanged.
+- Process: one read-only "git status" was run inside Docker (failed: dubious ownership; nothing changed), against
+  CLAUDE.md sec. 7.
+- .gitignore: the two v038 scripts (outputs stay ignored).
+
 2026-12-01  Discovery tests, part 2 (r = 8): Pi_cond follow-ups 1-3; wave-response test of the Pi_adv and Pi_diff networks
 ---------------------------------------------------------------------------------------------------------------------------
 - Agreed with the user (2026-12-01): follow-ups 1-3 of the Pi_cond test, then the same test for Pi_adv and Pi_diff; r = 8
