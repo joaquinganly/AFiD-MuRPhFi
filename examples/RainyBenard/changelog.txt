@@ -5,6 +5,71 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-01  Steps 2b-2d: stencil CNNs for Pi_adv, Pi_diff, Pi_cond at r = 4, 8, 16 (v037; Pi_cond r = 8 is v036)
+-----------------------------------------------------------------------------------------------------------------
+- Agreed with the user (2026-11-30): 2b (Pi_adv), 2c (Pi_diff), 2d (all three terms at r = 4, 8, 16), run unattended
+  overnight, everything comparable to the baseline (inputs, architecture, z-scoring, run weights, loss, schedule,
+  seeds 42-44 and split as v034/v036; same metrics and baselines as v036). New (commit 9df2408):
+  simulations_v2/coarse_models.py and tests/test_coarse_models.py; "v037 coarse stencil CNN.py" (imports v034;
+  configurations Pi_cond: (b_bar, s_hat) -> Pi_cond; Pi_adv: (b_bar, w, v) -> Pi_adv, velocities centred on the coarse
+  cells, w = v = 0 on the no-slip walls (bou.in inslwS = inslwN = 1); Pi_diff: (b_bar) -> Pi_diff/kappa, whitened like
+  the v034 Q_d configurations; outputs simulations_v2/v037/r<r>/<config>/), "v037 evaluate.py" (per configuration and
+  r: v037/r<r>/<config>_evaluation/ with summary.txt, per_run_errors.csv, errors.png, maps.png, profiles.png; and
+  v037/scaling/ with summary.txt, scaling.png) and tests/test_v037.py (pass: tmp/v037/test_v037.log). .gitignore: the
+  three scripts (outputs stay ignored).
+- References [model], all from the coarse fields only, sigma2 = (r^2 - 1) dy^2 / 12 (variance of the r fine positions
+  in a cell): gradient model for the subgrid buoyancy fluxes, tau^z = sigma2 D_y w_bar D_y b_bar,
+  tau^y = -2 sigma2 v^H D_yy b_bar, Pi_adv = -div tau (box-filter Taylor expansion; gradient model of Clark, Ferziger &
+  Reynolds 1979, JFM 91, 1; recovered by equation discovery in Jakhar et al. 2024, JAMES, doi:10.1029/2023MS003874);
+  Taylor model Pi_diff/kappa = -sigma2 D_y^4 b_bar (from lambda_h - lambda_H = -sigma2 k^4 + O(k^6)); for Pi_cond the
+  Gaussian reference of Step 2a, now also at r = 4 and 16 (coarse/<run>/gauss_r4.npz, gauss_r16.npz for the 10 runs;
+  recomputed Pi_cond equals the stored one to 2.9e-8 - 5.2e-8 of max|Pi_cond|; tmp/v037/gauss_r4_r16.log, EXIT 0).
+  test_coarse_models.py: on a smooth test field the references converge to the exact closure terms at second order
+  (errors compared at two resolutions; relative errors at the finer one, r theta = 0.098: tau^z 3.5e-3, tau^y 1.9e-3,
+  Pi_adv 4.2e-3, Pi_diff 1.3e-3).
+- Runs: tmp/v037/queue.sh, status tmp/v037/status.log, one log per step tmp/v037/<step>.log, every step EXIT 0
+  (2026-11-30 22:07 to 2026-12-01 03:16 UTC). Training 22 - 48 min per configuration and r (3 seeds). Pi_cond at r = 8
+  uses the v036 models: its re-evaluation matches v036/evaluation to 1.0e-3 in eps (zero, profile and Gaussian columns
+  identical; only the network columns differ).
+- Results, validation block (frames 811..1000), eps = sqrt(sum (Pi_hat - Pi)^2 / sum Pi^2) (zero prediction: 1; in-sample
+  profile oracle: 0.995 - 1.000), network = median over seeds [model vs DNS], range over the 10 runs, r = 4 / 8 / 16:
+    Pi_adv   network 0.21-0.68 / 0.15-0.71 / 0.11-0.84   gradient model 0.24-0.83 / 0.35-0.95 / 0.50-0.99
+    Pi_diff  network 0.26-0.57 / 0.24-0.74 / 0.10-0.91   Taylor model   0.44-0.75 / 0.41-0.90 / 0.71-0.98
+    Pi_cond  network 0.27-0.59 / 0.18-0.74 / 0.27-0.63   Gaussian       0.26-0.65 / 0.25-0.73 / 0.29-1.02
+  Mean over the 8 training runs (median over seeds), r = 4 / 8 / 16: Pi_adv network 0.41 / 0.43 / 0.49, gradient
+  0.55 / 0.75 / 0.83; Pi_diff network 0.44 / 0.53 / 0.58, Taylor 0.58 / 0.74 / 0.87; Pi_cond network 0.44 / 0.40 / 0.46,
+  Gaussian 0.49 / 0.57 / 0.70. The network beats the reference in all 10 runs for Pi_adv and Pi_diff at every r (closest:
+  Pi_adv r = 4, Ra 1e6, network 0.238 vs gradient 0.243); for Pi_cond in 7 / 9 / 9 of 10 (Gaussian better at r = 4 for
+  Ra 1e6, 1e8, 1.5e8, and at every r for Ra 1.5e8: Gaussian 0.26 / 0.25 / 0.29 vs network 0.57 / 0.74 / 0.43).
+  Training-block exceptions (frames 25..748; reference vs network): gradient better at r = 4 for Ra 1e6 (0.35 vs 0.40)
+  and Ra 5e6 (0.40 vs 0.51); Taylor better at r = 8 for Ra 1e6 (0.57 vs 0.75); Gaussian better at r = 4 for Ra 1e6
+  (0.37 vs 0.40).
+- Share = sum Pi_hat / sum Pi is undefined for Pi_adv and Pi_diff (their box sums are 0; cond = sum Pi / sum |Pi| =
+  0.000): the references are discrete divergences and sum to 0; the networks' outputs do not, so the discrete
+  conservation constraint (zero box sum) is not met.
+  Pi_cond share, validation block, Ra >= 7.5e6: network 0.77-1.06 / 0.77-1.02 / 0.74-1.03 except Ra 1.5e8 at r = 4, 8
+  (0.55, 0.33); Gaussian 1.3 - 3.3 where cond > 0.2 (overestimates, as in Step 2a).
+- Scaling (v037/scaling/summary.txt) [from DNS]: least-squares slope of log RMS(Pi_k) against log sigma2 (3 points;
+  1 expected where the fields are smooth on the filter scale): Pi_adv 0.72 at Ra 1e6 falling to -0.02 at Ra 1.5e8;
+  Pi_diff 0.45 to -0.28; Pi_cond 0.67 to 0.38 (same Ra endpoints). Only 3 values of r, so the slopes are rough.
+  rho_k = RMS(Pi_k) / RMS(W F_h), W F_h = box-averaged fine right-hand side (Step 1).
+- Hypotheses (not checked): (1) the references degrade with r and Ra because the fields are not smooth on the filter
+  scale (slopes well below 1); [math] the references are truncated expansions in powers of (k^2 sigma2), so they are
+  accurate only where k^2 sigma2 << 1. (2) The Gaussian reference is competitive with the network at r = 4 (better in 3
+  of 10 runs) because the fine values in a narrow cell are closer to Gaussian. (3) Ra 1.5e8 (test run, beyond the
+  training Ra) favours the Gaussian at every r because the network extrapolates, as in Step 2a. (4) The Pi_diff network
+  error grows with r at high Ra (0.56 / 0.70 / 0.88 at Ra 1e8), but Pi_diff is at most 4 % of W F_h for Ra >= 2.5e7
+  (rho_diff <= 0.04, Step 1), so its RMS contribution to the closure is small there (effect in a coupled run not
+  tested); at Ra 1e6 (rho_diff 0.36 at r = 16) the network error falls with r (0.26 / 0.24 / 0.10). (5) The 1.0e-3
+  difference to v036 may come from non-deterministic or reduced-precision GPU arithmetic in the forward pass (e.g. TF32,
+  on by default on Ampere-class GPUs since TensorFlow 2.4, TensorFlow 2.4 release notes; the GPU model was not checked).
+- Process: docker_run accepts at most 14400 s, so the queue ran in three parts (A: r = 8 and the Gaussian files; B: r = 4;
+  C: r = 16 and scaling), each resumable (a step whose log ends with EXIT 0 is skipped; a log without EXIT stops the part).
+- Independent review (subagent, numbers in its prompt): all numbers and counts match the outputs; applied: clearer
+  labels (which value is network or reference), definitions of cond and rho, "may come from" in (5), the conservation
+  wording, the arXiv-only argument in (1) replaced by the [math] statement, and the heading.
+- The figures were not inspected visually (no access to the device folder); their data were checked via summary.txt.
+
 2026-11-30  Step 2a: v036 stencil CNN on the coarse condensation closure Pi_cond (r = 8), with a Gaussian reference
 -----------------------------------------------------------------------------------------------------------------
 - Agreed with the user (2026-11-30): Pi_cond first (Pi_diff kept for later, as Step 2c; Pi_adv next, Step 2b);
