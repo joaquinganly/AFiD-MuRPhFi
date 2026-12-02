@@ -47,6 +47,17 @@ supervisor meeting, redrawn from stored results only (nothing is recomputed).
     and Q_d_b (b -> Q_d / kappa; kappa is constant within a run, so e is the same in Q_d units), from
     v033/evaluation/per_run_errors.csv; same changes as figure 5, and a linear y axis from 0 (user's request: e spans
     less than a decade, 0.45 - 1).
+ 7. presentation_v033_qd_stencils.png - redraw of v033/evaluation/Qd_stencils.png at the user's request (2026-12-02)
+    [model]: J_pq = dz^2 d(psi^_ij)/d(b_(i+p, j+q)) by central differences, psi^ = Q^_d / kappa, of v033 Q_d_a and
+    Q_d_b, mean +- std over the sampled interior cells per seed, to 4 decimals (the original showed 2), from
+    v033/evaluation_stencil_precise/stencils.npz (diagnostics/v033_stencil_precise.py: the same probe rerun at full
+    precision); exact L in the first column.
+ 8. presentation_linear_baseline_stencil.png - redraw of v033/diagnostics_3/Qd_linear_baseline_stencil.png at the
+    user's request (2026-12-02) [DNS only]: interior only (the wall rows and the intercepts left out): exact L and the
+    least-squares coefficients (x dz^2) of Q_d / kappa on the 3 x 3 patch of b, as printed (6 decimals) in
+    v033/diagnostics_3/summary.txt.
+    Figures 7 and 8 share a colour map, light green (negative) - white - light red (positive), on -5 .. 5 as the
+    originals, so that the black numbers stay readable on the -4 centre.
 Usage : python diagnostics/presentation_figures.py           (draws into simulations_v2/figures/presentation/)
         python diagnostics/presentation_figures.py --dump    (prints the plotted numbers as JSON; draws nothing)
 """
@@ -60,6 +71,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.colors
 import matplotlib.ticker
 
 SIM = Path(__file__).resolve().parents[1]
@@ -76,6 +88,9 @@ V033_UPDATES = 1.6e4   # largest number of Adam updates of the saved v033 Q_d mo
 QC_PANELS = (("Q_c_C1", r"$(b,\,q,\,z)\to Q_c$"), ("Q_c_C2", r"$(b,\,q-q_s,\,z)\to Q_c$"),
              ("Q_c_C3", r"$(b,\,q)\to Q_c$"), ("Q_c_C4", r"$(b,\,q-q_s)\to Q_c$"))
 QD_PANELS = (("Q_d_a", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$"), ("Q_d_b", r"$b\to Q_d/\kappa$"))
+STENCIL_CMAP = matplotlib.colors.LinearSegmentedColormap.from_list("green_white_red",
+                                                                 ["#5aae61", "#ffffff", "#d6604d"])
+STENCIL_VMAX = 5.0    # colour range -5 .. 5, as the original figures
 SET_STYLE = {"train": ("o", "tab:blue", "training block", -0.025),      # as v033 evaluate.py
              "val": ("s", "tab:orange", "validation block", 0.025),
              "test": ("*", "tab:red", "test run", 0.0)}
@@ -123,6 +138,33 @@ def errors_by_run(rows, panels):
             e = seed_means(rows, c, st, runs)
             out[c][st] = {r: {"ra": run_ra(rows, r), "e": e[r]} for r in runs}
     return out
+
+
+def v033_stencils():
+    """Interior mean and std per v033 Q_d configuration and seed (v033/evaluation_stencil_precise/stencils.npz)."""
+    out = {}
+    with np.load(SIM / "v033" / "evaluation_stencil_precise" / "stencils.npz") as z:
+        for c, _ in QD_PANELS:
+            out[c] = {}
+            for s in SEEDS:
+                keys = [f"{c}__{s}__interior__{q}" for q in ("mean", "std")]
+                missing = [k for k in keys if k not in z.files]
+                if missing:
+                    raise KeyError(f"stencils.npz lacks {missing}")
+                out[c][str(s)] = {"mean": z[keys[0]].tolist(), "std": z[keys[1]].tolist()}
+    return out
+
+
+def linear_baseline():
+    """Interior least-squares coefficients x dz^2 as printed in v033/diagnostics_3/summary.txt (rows z-1, z, z+1)."""
+    lines = (SIM / "v033" / "diagnostics_3" / "summary.txt").read_text().splitlines()
+    k = [i for i, line in enumerate(lines) if line.strip().startswith("interior: intercept")]
+    if len(k) != 1:
+        raise ValueError(f"{len(k)} interior blocks in v033/diagnostics_3/summary.txt")
+    g = [[float(v) for v in lines[k[0] + 1 + a].split()] for a in range(3)]
+    if any(len(r) != 3 for r in g):
+        raise ValueError(f"cannot parse the interior coefficients: {g}")
+    return g
 
 
 def qd_jacobian(z, version, config):
@@ -194,6 +236,8 @@ def collect():
         "test": test,
         "qc_errors": qc,
         "qd_errors": qd,
+        "v033_stencils": v033_stencils(),
+        "linear_baseline": linear_baseline(),
     }
 
 
@@ -367,6 +411,44 @@ def fig_errors(E, panels, path, log_y=True):
     plt.close(fig)
 
 
+def coef_panel(ax, M, title, sd=None, fontsize=9):
+    """3 x 3 coefficients [p + 1, q + 1] to 4 decimals (and +- sd), colour map STENCIL_CMAP on -5 .. 5."""
+    ax.imshow(M, origin="lower", cmap=STENCIL_CMAP, vmin=-STENCIL_VMAX, vmax=STENCIL_VMAX)
+    for a in range(3):
+        for c in range(3):
+            t = f"{M[a, c]:.4f}" + ("" if sd is None else f"\n±{sd[a, c]:.4f}")
+            ax.text(c, a, t.replace("-", "−"), ha="center", va="center", fontsize=fontsize)
+    ax.set_xticks([0, 1, 2], [r"$j-1$", r"$j$", r"$j+1$"])
+    ax.set_yticks([0, 1, 2], [r"$i-1$", r"$i$", r"$i+1$"])
+    ax.tick_params(length=0)
+    ax.set_title(title, fontsize=11)
+
+
+def fig_v033_stencils(d, path):
+    S = d["v033_stencils"]
+    fig, axes = plt.subplots(len(QD_PANELS), 1 + len(SEEDS), figsize=(3.1 * (1 + len(SEEDS)), 3.3 * len(QD_PANELS)),
+                             layout="constrained")
+    for i, (cfg, row) in enumerate(QD_PANELS):
+        coef_panel(axes[i, 0], L, rf"{row}, exact $L$")
+        for j, s in enumerate(SEEDS, start=1):
+            v = S[cfg][str(s)]
+            coef_panel(axes[i, j], np.array(v["mean"]), rf"{row}, seed ${s}$", sd=np.array(v["std"]))
+    fig.suptitle(r"$\Delta^2\,\partial\hat\psi_{ij}/\partial b_{i+p,\,j+q}$,  $\hat\psi=\hat Q_d/\kappa$:  "
+                 r"mean $\pm$ std over interior cells", fontsize=12)
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
+def fig_linear_baseline(d, path):
+    fig, axes = plt.subplots(1, 2, figsize=(6.8, 3.7), layout="constrained")
+    coef_panel(axes[0], L, r"exact $L$", fontsize=10)
+    coef_panel(axes[1], np.array(d["linear_baseline"]), "least squares", fontsize=10)
+    fig.suptitle(r"$Q_d/\kappa$ from the $3\times3$ patch of $b$: coefficients $\times\,\Delta^2$, interior cells",
+                 fontsize=11)
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
 def draw(d, out):
     out.mkdir(parents=True, exist_ok=True)
     fig_stencils(d, out / "presentation_stencils.png")
@@ -375,6 +457,8 @@ def draw(d, out):
     fig_resolution(d, out / "presentation_resolution.png")
     fig_errors(d["qc_errors"], QC_PANELS, out / "presentation_qc_errors.png")
     fig_errors(d["qd_errors"], QD_PANELS, out / "presentation_qd_errors.png", log_y=False)
+    fig_v033_stencils(d, out / "presentation_v033_qd_stencils.png")
+    fig_linear_baseline(d, out / "presentation_linear_baseline_stencil.png")
 
 
 def main(argv):

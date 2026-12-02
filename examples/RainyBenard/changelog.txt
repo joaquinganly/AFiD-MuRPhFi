@@ -5,6 +5,33 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-02  Presentation figures C01a and C02 redrawn: stencils to 4 decimals, green centre (user's request)
+------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-02): C01a (v033/evaluation/Qd_stencils.png) with every coefficient to 4 decimals (it showed
+  2) and LaTeX panel titles; C02 (v033/diagnostics_3/Qd_linear_baseline_stencil.png) with the interior only, no
+  intercepts; in both, a colour map whose -4 centre is light green instead of dark blue, so the black numbers read.
+- simulations_v2/diagnostics/v033_stencil_precise.py (new): the v033 evaluation stored the Q_d stencil probe only
+  rounded (summary.txt, 3 decimals), so the probe is rerun at full precision with the original code (load_config and
+  stencil_analysis imported from "v033 evaluate.py"; same models, validation frames, cells and EPS; TF32 off as there;
+  only the 8 training runs loaded) [model]. Check: every interior mean and std equals summary.txt to its 3 decimals
+  (largest deviation 4.96e-4 <= 5e-4); the 4th decimal rests on the rerun of identical code. Output
+  v033/evaluation_stencil_precise/stencils.npz; log tmp/v038/v033_stencil_precise.log (EXIT 0, about 8 min).
+- simulations_v2/diagnostics/presentation_figures.py: figures 7, presentation_v033_qd_stencils.png (from stencils.npz:
+  exact L and the mean +- std over interior cells per seed of v033 Q_d_a and Q_d_b, titles inputs -> target in
+  mathtext, suptitle Delta^2 d(psi^_ij)/d(b_(i+p,j+q)), psi^ = Q^_d/kappa), and 8,
+  presentation_linear_baseline_stencil.png (exact L and the interior least-squares coefficients x dz^2 as printed,
+  6 decimals, in v033/diagnostics_3/summary.txt [DNS only]). Shared colour map light green - white - light red on
+  -5 .. 5 (as the originals); numbers to 4 decimals. At 4 decimals the least-squares coefficients print as the exact
+  ones (largest difference 1.8e-5). The six earlier figures came out byte-identical (md5); presentation_data.json
+  gains "v033_stencils" and "linear_baseline". Previous render moved to tmp/v038/presentation_eighth_render/; log
+  tmp/v038/presentation_figures_11.log (EXIT 0).
+- Independent review (subagent, code in its prompt): no finding applies (overwrite guard present at the start of
+  main(); npz holds flat arrays; row order z-1, z, z+1 as both summaries state; values within +-4 < 5).
+- simulations_v2/"Presentation 03_12_2026"/: C01a_v033_Qd_stencils.png and C02_v033_Qd_linear_baseline_stencil.png
+  replaced by C01a_presentation_v033_qd_stencils.png and C02_presentation_linear_baseline_stencil.png (earlier copies
+  moved to tmp/v038/presentation_folder_old/); README.txt updated.
+
+
 2026-12-02  presentation_qd_errors.png: linear y axis (user's request)
 ----------------------------------------------------------------------
 - Asked by the user (2026-12-02): e of the v033 Q_d models spans less than a decade (0.45 - 1.0), so the log axis
