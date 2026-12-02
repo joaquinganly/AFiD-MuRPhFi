@@ -5,6 +5,23 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-02  Presentation figure presentation_whitening_scheme.png: what whitening does (user's request)
+-------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-02): a scheme to explain whitening on the slides between C03a and C04b.
+- simulations_v2/diagnostics/presentation_figures.py: new figure 9, presentation_whitening_scheme.png [DNS only], from the
+  v034 whitening layer (v034/Q_d_b/normalization_constants.npz; the eigenvalues already used in C04b): the 9
+  eigenvectors v_k of C = Cov(x), recovered as v_k = sqrt(lambda_k) W[k] (orthonormality checked), each drawn as a 3 x 3
+  pattern and labelled with its nearest template u_ab = P_a(z) P_b(y) (Gram polynomials, as v033_diagnostics.py; all
+  |cos| >= 0.9985, labels as the user's slide table); the std of each input coordinate before whitening (sqrt lambda_k,
+  2.96 to 2.1e-5) and after (1), with arrows / sqrt(lambda_k); shaded: k = 4 and 6 with the Laplacian variance shares
+  f_4 = 0.77, f_6 = 0.12 (definition of C03a (b)). The other eight figures came out byte-identical (md5);
+  presentation_data.json gains "whitening_scheme". Previous render moved to tmp/v038/presentation_ninth_render/; log
+  tmp/v038/presentation_figures_12.log (EXIT 0).
+- Independent review (subagent, code in its prompt): no finding applies (the x 791 label is the factor of the plotted
+  arrow; all nine labels distinct; the sign flip acts on a local copy used only for the icons).
+- simulations_v2/"Presentation 03_12_2026"/: C03c_presentation_whitening_scheme.png added (copy); README.txt updated.
+
+
 2026-12-02  Presentation figures C01a and C02 redrawn: stencils to 4 decimals, green centre (user's request)
 ------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-02): C01a (v033/evaluation/Qd_stencils.png) with every coefficient to 4 decimals (it showed

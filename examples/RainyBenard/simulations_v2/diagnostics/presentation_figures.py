@@ -58,6 +58,13 @@ supervisor meeting, redrawn from stored results only (nothing is recomputed).
     v033/diagnostics_3/summary.txt.
     Figures 7 and 8 share a colour map, light green (negative) - white - light red (positive), on -5 .. 5 as the
     originals, so that the black numbers stay readable on the -4 centre.
+ 9. presentation_whitening_scheme.png - what whitening does, at the user's request (2026-12-02) [DNS only]: the 9
+    eigenvectors v_k of C = Cov(x) of the v034 whitening layer (x: the normalised 3 x 3 patch of b, pooled training
+    patches; v034/Q_d_b/normalization_constants.npz), each drawn as a 3 x 3 pattern and labelled with its nearest
+    finite-difference template u_ab = P_a(z) P_b(y) (Gram polynomials P_0, P_1, P_2, as diagnostics/v033_diagnostics.py;
+    sign of v_k chosen so that u_ab . v_k > 0), and the standard deviation of the input coordinate k before
+    (v_k . (x - xbar): sqrt(lambda_k)) and after whitening (x~_k: 1). Shaded: the directions carrying the Laplacian,
+    with f_k = lambda_k (L^ . v_k)^2 / L^T C L^ (as C03a (b)).
 Usage : python diagnostics/presentation_figures.py           (draws into simulations_v2/figures/presentation/)
         python diagnostics/presentation_figures.py --dump    (prints the plotted numbers as JSON; draws nothing)
 """
@@ -91,6 +98,8 @@ QD_PANELS = (("Q_d_a", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$"), ("Q_d_b", r"$b\t
 STENCIL_CMAP = matplotlib.colors.LinearSegmentedColormap.from_list("green_white_red",
                                                                  ["#5aae61", "#ffffff", "#d6604d"])
 STENCIL_VMAX = 5.0    # colour range -5 .. 5, as the original figures
+GRAM = (np.ones(3) / np.sqrt(3.0), np.array([-1.0, 0.0, 1.0]) / np.sqrt(2.0),
+        np.array([1.0, -2.0, 1.0]) / np.sqrt(6.0))   # P_0, P_1, P_2 on 3 points (as diagnostics/v033_diagnostics.py)
 SET_STYLE = {"train": ("o", "tab:blue", "training block", -0.025),      # as v033 evaluate.py
              "val": ("s", "tab:orange", "validation block", 0.025),
              "test": ("*", "tab:red", "test run", 0.0)}
@@ -167,6 +176,26 @@ def linear_baseline():
     return g
 
 
+def whitening_scheme():
+    """Eigenvalues, eigenvectors (rows, patch order [p + 1, q + 1]), nearest templates and Laplacian shares f_k of the
+    v034 whitening layer (pooled covariance of the normalised training patches)."""
+    with np.load(SIM / "v034" / "Q_d_b" / "normalization_constants.npz") as z:
+        W, lam = np.asarray(z["whiten_W"], np.float64), np.asarray(z["whiten_eigenvalues"], np.float64)
+    V = W * np.sqrt(lam)[:, None]                                  # W = Lambda^(-1/2) V^T  ->  row k = v_k
+    if not np.allclose(V @ V.T, np.eye(9), atol=1e-8):
+        raise ValueError("whitening eigenvectors are not orthonormal")
+    match = []
+    for k in range(9):
+        a, b, cos = max(((a, b, float(np.outer(GRAM[a], GRAM[b]).ravel() @ V[k])) for a in range(3) for b in range(3)),
+                        key=lambda t: abs(t[2]))
+        V[k] *= np.sign(cos)                                       # sign of v_k: positive overlap with its template
+        match.append([a, b, abs(cos)])
+    Lh = L.ravel() / np.linalg.norm(L)
+    C = (V.T * lam) @ V
+    f = lam * (V @ Lh) ** 2 / float(Lh @ C @ Lh)
+    return {"eigenvalues": lam.tolist(), "V": V.tolist(), "match": match, "f": f.tolist()}
+
+
 def qd_jacobian(z, version, config):
     keys = [f"{version}__{config}__{s}__{r}__mean_interior" for s in SEEDS for r in TRAIN_RUNS]
     missing = [k for k in keys if k not in z.files]
@@ -238,6 +267,7 @@ def collect():
         "qd_errors": qd,
         "v033_stencils": v033_stencils(),
         "linear_baseline": linear_baseline(),
+        "whitening_scheme": whitening_scheme(),
     }
 
 
@@ -449,6 +479,57 @@ def fig_linear_baseline(d, path):
     plt.close(fig)
 
 
+def template_tex(a, b):
+    """Label of the template u_ab: the mean, or the derivative d_z^a d_y^b that it differences."""
+    if a == b == 0:
+        return r"$\bar b$"
+    return "$" + "".join(rf"\partial_{v}" + (f"^{k}" if k > 1 else "") for v, k in (("z", a), ("y", b)) if k) + "$"
+
+
+def fig_whitening_scheme(d, path):
+    S = d["whitening_scheme"]
+    lam, V, f = np.array(S["eigenvalues"]), np.array(S["V"]), np.array(S["f"])
+    raw = np.sqrt(lam)
+    fig = plt.figure(figsize=(12, 6))
+    ax = fig.add_axes([0.08, 0.10, 0.90, 0.56])
+    k = np.arange(9)
+    for kk in (3, 5):                                              # directions carrying the Laplacian
+        ax.axvspan(kk - 0.45, kk + 0.45, color="0.9", zorder=0)
+        ax.text(kk, 5.0, rf"$f_{kk + 1}={f[kk]:.2f}$", ha="center", va="center", fontsize=11)
+    for kk in k:
+        ax.annotate("", xy=(kk, 1.0), xytext=(kk, raw[kk]),
+                    arrowprops=dict(arrowstyle="-|>", color="0.45", lw=1.2, shrinkA=6, shrinkB=6))
+    ax.plot(k, raw, "o", color="tab:blue", markersize=9, label=r"raw $x$:  $\sqrt{\lambda_k}$")
+    ax.plot(k, np.ones(9), "s", color="tab:orange", markersize=9, label=r"whitened $\tilde x$:  $1$")
+    ax.plot([], [], color="0.45", marker=r"$\uparrow$", linestyle="none", markersize=11,
+            label=r"$\div\sqrt{\lambda_k}$")
+    ax.fill_between([], [], color="0.9", label=r"carries $\nabla^2 b$: $f_k=\lambda_k(\hat L\cdot v_k)^2/\hat L^T C\hat L$")
+    ax.annotate(rf"$\times\,{1 / raw[3]:.0f}$", xy=(3, np.sqrt(raw[3])), xytext=(3.12, np.sqrt(raw[3])),
+                fontsize=11, va="center")
+    ax.set_yscale("log")
+    ax.set_ylim(1e-5, 12)
+    ax.set_xlim(-0.5, 8.5)
+    ax.set_xticks(k, [rf"${kk + 1}$" for kk in k])
+    ax.set_xlabel(r"direction $k$  ($\lambda_1\geq\dots\geq\lambda_9$)", fontsize=11)
+    ax.set_ylabel(r"std of input coordinate $k$", fontsize=11)
+    ax.grid(True, axis="y", which="major", linestyle=":", alpha=0.5)
+    ax.legend(loc="lower left", fontsize=10)
+    w = 0.06
+    for kk in k:
+        x0 = 0.08 + 0.90 * (kk + 0.5) / 9 - w / 2
+        ia = fig.add_axes([x0, 0.70, w, w * 12 / 6])
+        vk = V[kk].reshape(3, 3)
+        m = np.abs(vk).max()
+        ia.imshow(vk, origin="lower", cmap=STENCIL_CMAP, vmin=-m, vmax=m)
+        ia.set_xticks([]); ia.set_yticks([])
+        a, b, _ = S["match"][kk]
+        ia.set_title(template_tex(a, b), fontsize=13)
+    fig.suptitle(r"$\tilde x=\Lambda^{-1/2}V^T(x-\bar x)$:   $\tilde x_k=v_k\cdot(x-\bar x)\,/\sqrt{\lambda_k}$",
+                 fontsize=14, y=0.985)
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
 def draw(d, out):
     out.mkdir(parents=True, exist_ok=True)
     fig_stencils(d, out / "presentation_stencils.png")
@@ -459,6 +540,7 @@ def draw(d, out):
     fig_errors(d["qd_errors"], QD_PANELS, out / "presentation_qd_errors.png", log_y=False)
     fig_v033_stencils(d, out / "presentation_v033_qd_stencils.png")
     fig_linear_baseline(d, out / "presentation_linear_baseline_stencil.png")
+    fig_whitening_scheme(d, out / "presentation_whitening_scheme.png")
 
 
 def main(argv):
