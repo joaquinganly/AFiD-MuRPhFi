@@ -72,8 +72,8 @@ supervisor meeting, redrawn from stored results only (nothing is recomputed).
     Jacobian (automatic differentiation; v034/jacobian_2/jacobian_data.npz, 8 validation-block frames per run),
     per seed; exact -4.
  11. presentation_compare_qd.png - the same for (b, log10 Ra) -> Q_d (v033 and v034 Q_d_a; psi^ = Q^_d / kappa).
- 12. presentation_compare_inputs.png - the three whitened Q_d networks side by side: (b, log10 Ra) -> Q_d (v034
-    Q_d_a), (b, log10 Ra, Pr) -> Q_d (v038 Q_d_RaPr) and b -> Q_d (v038 Q_d_noRa), from
+ 12. presentation_compare_inputs.png - the three whitened Q_d networks side by side, in the user's order: b -> Q_d
+    (v038 Q_d_noRa), (b, log10 Ra) -> Q_d (v034 Q_d_a) and (b, log10 Ra, Pr) -> Q_d (v038 Q_d_RaPr), from
     v038/evaluation/per_run_errors.csv. Row 1: e as above; row 2: kappa^ = sum Q^_d psi / sum psi^2,
     psi = Lap b [DNS], per seed, against kappa = (Ra Pr)^(-1/2) (the data of v038/evaluation/Qd_kappa.png, one
     column per network).
@@ -118,8 +118,8 @@ SET_STYLE = {"train": ("o", "tab:blue", "training block", -0.025),      # as v03
 COMPARE_LAPLACIAN = (("v033", "Q_d_b", r"$b\to\nabla^2 b$"), ("v034", "Q_d_b", r"$b\to\nabla^2 b$ (whitened)"))
 COMPARE_QD = (("v033", "Q_d_a", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$"),
               ("v034", "Q_d_a", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$ (whitened)"))
-COMPARE_INPUTS = (("Q_d_a", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$"),
-                  ("Q_d_RaPr", r"$(b,\,\log_{10}\mathrm{Ra},\,\mathrm{Pr})\to Q_d$"), ("Q_d_noRa", r"$b\to Q_d$"))
+COMPARE_INPUTS = (("Q_d_noRa", r"$b\to Q_d$"), ("Q_d_a", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$"),
+                  ("Q_d_RaPr", r"$(b,\,\log_{10}\mathrm{Ra},\,\mathrm{Pr})\to Q_d$"))
 
 
 # ============================================================

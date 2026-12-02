@@ -5,6 +5,18 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-02  presentation_compare_inputs.png: column order b, (b, log10 Ra), (b, log10 Ra, Pr) (user's request)
+--------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-02): columns of C05c in the order b -> Q_d, (b, log10 Ra) -> Q_d, (b, log10 Ra, Pr) -> Q_d.
+- simulations_v2/diagnostics/presentation_figures.py: COMPARE_INPUTS reordered (Q_d_noRa, Q_d_a, Q_d_RaPr); docstring
+  item 12 updated. Only presentation_compare_inputs.png changed; the other eleven figures came out byte-identical.
+  Previous render moved to tmp/v038/presentation_eleventh_render/; log tmp/v038/presentation_figures_14.log (EXIT 0).
+- Independent review (subagent): no findings. Its open point, the docstring's run IDs, was checked: the Q_d_a rows of
+  v038/evaluation/per_run_errors.csv equal those of v034 (the v034 network), Q_d_noRa and Q_d_RaPr are v038 runs.
+- simulations_v2/"Presentation 03_12_2026"/: C05c replaced (earlier copy in tmp/v038/presentation_folder_old/);
+  README.txt updated.
+
+
 2026-12-02  Presentation figures: raw vs whitened, and the three Q_d inputs, side by side (user's request)
 ----------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-02): three figures comparing models side by side by our metrics, with the user's names:
