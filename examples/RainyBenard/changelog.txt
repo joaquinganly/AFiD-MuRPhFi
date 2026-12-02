@@ -5,6 +5,17 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-02  Folder simulations_v2/"Presentation 03_12_2026": figures for the supervisor meeting (copies only)
+-------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-02): one folder with every figure needed for the supervisor meeting of 2026-12-03,
+  following the presentation list of 2026-12-01 and its follow-ups. New folder simulations_v2/"Presentation
+  03_12_2026"/: 29 copies (cp -p -n; nothing moved, deleted or redrawn; md5 of every copy equals its source), named
+  <list item>_<version>_<original name>, and README.txt (source path, content and caveats of each file: the
+  whitening schematic's lambda ratio of 100 is illustrative; the Q_d_RaPr series in Qd_kappa.png is an open result;
+  C08 and C09 not looked at by Claude). Not made (new work): B1 receptive-field schematic, B2 architecture diagram,
+  snapshots at later events.
+
+
 2026-12-02  v038 results (training, evaluation); evaluation figure; handover update with Q_c Jacobian corrections
 ------------------------------------------------------------------------------------------------------------------
 - Training (tmp/v038/run_v038_queue.sh; logs tmp/v038/<config>_seed<s>.log and queue.log: QUEUE DONE, EXIT 0): all six
