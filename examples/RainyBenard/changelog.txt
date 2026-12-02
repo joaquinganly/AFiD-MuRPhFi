@@ -5,6 +5,25 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-02  Presentation figure C01b redrawn: v033 Q_c errors per run, no z-profile reference (user's request)
+--------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-02): redraw "Presentation 03_12_2026"/C01b (v033/evaluation/Qc_errors_by_run.png) without
+  the best-z-profile reference, with the inputs in LaTeX (mathtext) as panel titles instead of the configuration names,
+  and the y label e = sqrt(sum_i (y^_i - y_i)^2 / sum_i y_i^2) only.
+- simulations_v2/diagnostics/presentation_figures.py: new figure 5, presentation_qc_errors.png, drawn from
+  v033/evaluation/per_run_errors.csv (nothing recomputed) [model vs DNS]: e of each seed of v033 Q_c_C1 - Q_c_C4 per
+  run on the training and validation blocks of the training runs and on the test runs (both blocks); markers and
+  offsets as v033 evaluate.py; dotted line e = 1 (prediction 0). presentation_data.json gains "qc_errors"; all 216
+  plotted values equal the CSV. The other four figures came out byte-identical (md5). Previous render moved to
+  tmp/v038/presentation_fifth_render/; first draft of the new figure (fraction in the y label, hard to read) moved to
+  tmp/v038/presentation_qc_errors_draft1/; logs tmp/v038/presentation_figures_6.log and _7.log (EXIT 0).
+- Independent review (subagent, code in its prompt): no finding applies (its SET_STYLE clash does not exist, the
+  original is in v033 evaluate.py; renamed QC_SET_STYLE for clarity; rel_rmse = sqrt(sum (p - y)^2 / sum y^2)
+  confirmed in v033 evaluate.py, block_sums and run_records).
+- simulations_v2/"Presentation 03_12_2026"/: C01b_v033_Qc_errors_by_run.png replaced by C01b_presentation_qc_errors.png
+  (earlier copy moved to tmp/v038/presentation_folder_old/); README.txt updated.
+
+
 2026-12-02  presentation_resolution.png reduced to one panel, without Ra 2e8 (user's request)
 -----------------------------------------------------------------------------------------
 - Asked by the user (2026-12-02): keep only the grid-spacing panel and leave out the Ra 2e8 run.

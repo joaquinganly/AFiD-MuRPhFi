@@ -1,4 +1,4 @@
-"""Presentation figures (agreed with the user 2026-12-01; changelog.txt): three summary figures for the
+"""Presentation figures (agreed with the user 2026-12-01; changelog.txt): summary figures for the
 supervisor meeting, redrawn from stored results only (nothing is recomputed).
 
  1. presentation_stencils.png - "what did it learn?": the local linear response of each network next to the
@@ -37,6 +37,11 @@ supervisor meeting, redrawn from stored results only (nothing is recomputed).
     dissipative height, smallest eta_K over t >= 10. Groetzbach's criterion: <= 1 for Pr <= 1 (Groetzbach 1983, as
     stated by Wagner, Shishkina & Wagner 2014, sec. 2.3, who define it with the volume-time mean of eps; the worst
     height and instant used here is the stricter choice).
+ 5. presentation_qc_errors.png - the v033 condensation errors per run (redraw of v033/evaluation/Qc_errors_by_run.png
+    at the user's request, 2026-12-02) [model vs DNS]: e = sqrt(sum (p - y)^2 / sum y^2) of each seed of v033 Q_c_C1 -
+    Q_c_C4 on each training run's training and validation block and on the test runs (both blocks), read from
+    v033/evaluation/per_run_errors.csv. Changes from the original: no best-z-profile reference, panel titles give the
+    inputs only, the y label is the formula of e. Dotted: e = 1, the error of predicting 0.
 Usage : python diagnostics/presentation_figures.py           (draws into simulations_v2/figures/presentation/)
         python diagnostics/presentation_figures.py --dump    (prints the plotted numbers as JSON; draws nothing)
 """
@@ -63,6 +68,11 @@ GAMMA_TAU = 20.0
 L = np.array([[0., 1., 0.], [1., -4., 1.], [0., 1., 0.]])
 LEARN_K = ((1, "mean"), (2, r"$\partial_z$"), (4, r"$\partial_z^2$"), (9, r"$\partial_z^2\partial_y^2$"))
 V033_UPDATES = 1.6e4   # largest number of Adam updates of the saved v033 Q_d models (handover 7.3)
+QC_PANELS = (("Q_c_C1", r"$(b,\,q,\,z)\to Q_c$"), ("Q_c_C2", r"$(b,\,q-q_s,\,z)\to Q_c$"),
+             ("Q_c_C3", r"$(b,\,q)\to Q_c$"), ("Q_c_C4", r"$(b,\,q-q_s)\to Q_c$"))
+QC_SET_STYLE = {"train": ("o", "tab:blue", "training block", -0.025),      # as v033 evaluate.py
+                "val": ("s", "tab:orange", "validation block", 0.025),
+                "test": ("*", "tab:red", "test run", 0.0)}
 
 
 # ============================================================
@@ -88,6 +98,14 @@ def seed_means(rows, config, st, runs):
 def val_range(rows, config):
     m = [float(np.mean(v)) for v in seed_means(rows, config, "val", TRAIN_RUNS).values()]
     return [min(m), max(m)]
+
+
+def run_ra(rows, run):
+    """Ra of a run as stored in the errors file (exactly one value)."""
+    v = {float(r["ra"]) for r in rows if r["run"] == run}
+    if len(v) != 1:
+        raise ValueError(f"{run}: Ra values {sorted(v)} in the errors file")
+    return v.pop()
 
 
 def qd_jacobian(z, version, config):
@@ -147,6 +165,12 @@ def collect():
     test = {}
     for c in ("Q_c_C1", "Q_c_C4", "Q_d_a", "Q_d_b"):
         test[c] = {r: v for r, v in seed_means(e34, c, "test", TEST_RUNS).items()}
+    qc = {}
+    for c, _ in QC_PANELS:
+        qc[c] = {}
+        for st, runs in (("train", TRAIN_RUNS), ("val", TRAIN_RUNS), ("test", TEST_RUNS)):
+            e = seed_means(e33, c, st, runs)
+            qc[c][st] = {r: {"ra": run_ra(e33, r), "e": e[r]} for r in runs}
     return {
         "stencils": {"qd_raw": jd_raw.tolist(), "qd_whitened": jd_wh.tolist(),
                      "qc_q": jc_q.tolist(), "qc_s": jc_s.tolist()},
@@ -156,6 +180,7 @@ def collect():
         "eigenvalues": lam.tolist(),
         "resolution": resolution(),
         "test": test,
+        "qc_errors": qc,
     }
 
 
@@ -304,12 +329,34 @@ def fig_physics(d, path):
     plt.close(fig)
 
 
+def fig_qc_errors(d, path):
+    E = d["qc_errors"]
+    fig, axes = plt.subplots(1, len(QC_PANELS), figsize=(16, 4.4), sharey=True, layout="constrained")
+    for ax, (cfg, title) in zip(axes, QC_PANELS):
+        for st, (mk, col, lab, dx) in QC_SET_STYLE.items():
+            xs, ys = [], []
+            for v in E[cfg][st].values():
+                xs += [np.log10(v["ra"]) + dx] * len(v["e"])
+                ys += v["e"]
+            ax.scatter(xs, ys, marker=mk, color=col, s=90 if mk == "*" else 26, alpha=0.85, label=lab)
+        ax.axhline(1.0, color="0.5", linestyle=":", linewidth=1, label=r"$e=1$: $\hat y=0$")
+        ax.set_yscale("log")
+        ax.set_xlabel(r"$\log_{10}\mathrm{Ra}$")
+        ax.set_title(title, fontsize=13)
+        ax.grid(True, which="both", linestyle=":", alpha=0.5)
+    axes[0].set_ylabel(r"$e=\sqrt{\sum_i(\hat y_i-y_i)^2/\sum_i y_i^2}$", fontsize=13)
+    axes[0].legend(fontsize=8)
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
 def draw(d, out):
     out.mkdir(parents=True, exist_ok=True)
     fig_stencils(d, out / "presentation_stencils.png")
     fig_whitening(d, out / "presentation_whitening.png")
     fig_physics(d, out / "presentation_physics_given.png")
     fig_resolution(d, out / "presentation_resolution.png")
+    fig_qc_errors(d, out / "presentation_qc_errors.png")
 
 
 def main(argv):
