@@ -5,6 +5,17 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-02  presentation_qd_errors.png: linear y axis (user's request)
+----------------------------------------------------------------------
+- Asked by the user (2026-12-02): e of the v033 Q_d models spans less than a decade (0.45 - 1.0), so the log axis
+  showed labels such as 9 x 10^-1. simulations_v2/diagnostics/presentation_figures.py: fig_errors(..., log_y=True)
+  gains a linear option (y from 0 to 1.05, so e = 0, a perfect prediction, stays on the axis), used for figure 6
+  only. presentation_qc_errors.png (C01b), the other four figures and presentation_data.json came out
+  byte-identical (md5). Previous render moved to tmp/v038/presentation_seventh_render/; log
+  tmp/v038/presentation_figures_10.log (EXIT 0). Independent review (subagent): no clipping (largest e = 1.0005);
+  its suggestion to start the axis at 0.4 not taken, so as not to visually shrink the distance to e = 0.
+
+
 2026-12-02  Presentation figure presentation_qd_errors.png: v033 Q_d errors per run, no z-profile reference
 -----------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-02): the same redraw as C01b (entry below) for v033/evaluation/Qd_errors_by_run.png.

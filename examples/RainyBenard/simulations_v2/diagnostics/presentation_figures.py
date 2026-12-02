@@ -45,7 +45,8 @@ supervisor meeting, redrawn from stored results only (nothing is recomputed).
  6. presentation_qd_errors.png - the same for the v033 diffusion models (raw-input CNN; redraw of
     v033/evaluation/Qd_errors_by_run.png at the user's request, 2026-12-02) [model vs DNS]: Q_d_a (b, log10 Ra -> Q_d)
     and Q_d_b (b -> Q_d / kappa; kappa is constant within a run, so e is the same in Q_d units), from
-    v033/evaluation/per_run_errors.csv; same changes as figure 5.
+    v033/evaluation/per_run_errors.csv; same changes as figure 5, and a linear y axis from 0 (user's request: e spans
+    less than a decade, 0.45 - 1).
 Usage : python diagnostics/presentation_figures.py           (draws into simulations_v2/figures/presentation/)
         python diagnostics/presentation_figures.py --dump    (prints the plotted numbers as JSON; draws nothing)
 """
@@ -341,8 +342,9 @@ def fig_physics(d, path):
     plt.close(fig)
 
 
-def fig_errors(E, panels, path):
-    """e per run and seed against log10 Ra, one panel per configuration (figures 5 and 6)."""
+def fig_errors(E, panels, path, log_y=True):
+    """e per run and seed against log10 Ra, one panel per configuration (figures 5 and 6); log_y False: linear
+    y axis from 0."""
     fig, axes = plt.subplots(1, len(panels), figsize=(4 * len(panels), 4.4), sharey=True, layout="constrained")
     for ax, (cfg, title) in zip(axes, panels):
         for st, (mk, col, lab, dx) in SET_STYLE.items():
@@ -352,7 +354,10 @@ def fig_errors(E, panels, path):
                 ys += v["e"]
             ax.scatter(xs, ys, marker=mk, color=col, s=90 if mk == "*" else 26, alpha=0.85, label=lab)
         ax.axhline(1.0, color="0.5", linestyle=":", linewidth=1, label=r"$e=1$: $\hat y=0$")
-        ax.set_yscale("log")
+        if log_y:
+            ax.set_yscale("log")
+        else:
+            ax.set_ylim(0.0, 1.05)
         ax.set_xlabel(r"$\log_{10}\mathrm{Ra}$")
         ax.set_title(title, fontsize=13)
         ax.grid(True, which="both", linestyle=":", alpha=0.5)
@@ -369,7 +374,7 @@ def draw(d, out):
     fig_physics(d, out / "presentation_physics_given.png")
     fig_resolution(d, out / "presentation_resolution.png")
     fig_errors(d["qc_errors"], QC_PANELS, out / "presentation_qc_errors.png")
-    fig_errors(d["qd_errors"], QD_PANELS, out / "presentation_qd_errors.png")
+    fig_errors(d["qd_errors"], QD_PANELS, out / "presentation_qd_errors.png", log_y=False)
 
 
 def main(argv):
