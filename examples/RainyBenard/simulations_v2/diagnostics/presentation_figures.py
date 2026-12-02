@@ -65,6 +65,18 @@ supervisor meeting, redrawn from stored results only (nothing is recomputed).
     sign of v_k chosen so that u_ab . v_k > 0), and the standard deviation of the input coordinate k before
     (v_k . (x - xbar): sqrt(lambda_k)) and after whitening (x~_k: 1). Shaded: the directions carrying the Laplacian,
     with f_k = lambda_k (L^ . v_k)^2 / L^T C L^ (as C03a (b)).
+ 10. presentation_compare_laplacian.png - side by side, at the user's request (2026-12-02): b -> Lap b with the
+    raw 3 x 3 patch (v033 Q_d_b) and with the whitened patch (v034 Q_d_b). Row 1 [model vs DNS]: e of each seed on
+    each training run's training and validation block and on the test runs (v033, v034 evaluation
+    per_run_errors.csv). Row 2 [model]: the centre coefficient dz^2 d(psi^_ij)/d(b_ij) of the mean interior
+    Jacobian (automatic differentiation; v034/jacobian_2/jacobian_data.npz, 8 validation-block frames per run),
+    per seed; exact -4.
+ 11. presentation_compare_qd.png - the same for (b, log10 Ra) -> Q_d (v033 and v034 Q_d_a; psi^ = Q^_d / kappa).
+ 12. presentation_compare_inputs.png - the three whitened Q_d networks side by side: (b, log10 Ra) -> Q_d (v034
+    Q_d_a), (b, log10 Ra, Pr) -> Q_d (v038 Q_d_RaPr) and b -> Q_d (v038 Q_d_noRa), from
+    v038/evaluation/per_run_errors.csv. Row 1: e as above; row 2: kappa^ = sum Q^_d psi / sum psi^2,
+    psi = Lap b [DNS], per seed, against kappa = (Ra Pr)^(-1/2) (the data of v038/evaluation/Qd_kappa.png, one
+    column per network).
 Usage : python diagnostics/presentation_figures.py           (draws into simulations_v2/figures/presentation/)
         python diagnostics/presentation_figures.py --dump    (prints the plotted numbers as JSON; draws nothing)
 """
@@ -103,6 +115,11 @@ GRAM = (np.ones(3) / np.sqrt(3.0), np.array([-1.0, 0.0, 1.0]) / np.sqrt(2.0),
 SET_STYLE = {"train": ("o", "tab:blue", "training block", -0.025),      # as v033 evaluate.py
              "val": ("s", "tab:orange", "validation block", 0.025),
              "test": ("*", "tab:red", "test run", 0.0)}
+COMPARE_LAPLACIAN = (("v033", "Q_d_b", r"$b\to\nabla^2 b$"), ("v034", "Q_d_b", r"$b\to\nabla^2 b$ (whitened)"))
+COMPARE_QD = (("v033", "Q_d_a", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$"),
+              ("v034", "Q_d_a", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$ (whitened)"))
+COMPARE_INPUTS = (("Q_d_a", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$"),
+                  ("Q_d_RaPr", r"$(b,\,\log_{10}\mathrm{Ra},\,\mathrm{Pr})\to Q_d$"), ("Q_d_noRa", r"$b\to Q_d$"))
 
 
 # ============================================================
@@ -239,11 +256,43 @@ def resolution():
     return {w: rows[w] for w in want}
 
 
+def column_by_run(rows, config, column, sets=("train", "val", "test")):
+    """{set: {run: {"ra": Ra, "v": [value of `column` per seed]}}} for one configuration of an errors file."""
+    out = {}
+    for st in sets:
+        out[st] = {}
+        for r in (TEST_RUNS if st == "test" else TRAIN_RUNS):
+            v = [float(x[column]) for x in rows if x["config"] == config and x["run"] == r and x["set"] == st]
+            if len(v) != len(SEEDS):
+                raise ValueError(f"{config} {r} {st}: {len(v)} seeds of {column} in the errors file")
+            out[st][r] = {"ra": run_ra(rows, r), "v": v}
+    return out
+
+
+def jacobian_centre(z, rows, version, config):
+    """{set: {run: {"ra": Ra, "v": [centre coefficient per seed]}}}: entry [1, 1] of the mean interior Jacobian
+    (jacobian_data.npz: 8 validation-block frames of each training run ("val") and of each test run)."""
+    out = {}
+    for st, runs in (("val", TRAIN_RUNS), ("test", TEST_RUNS)):
+        out[st] = {}
+        for r in runs:
+            keys = [f"{version}__{config}__{s}__{r}__mean_interior" for s in SEEDS]
+            missing = [k for k in keys if k not in z.files]
+            if missing:
+                raise KeyError(f"jacobian_data.npz lacks {missing}")
+            out[st][r] = {"ra": run_ra(rows, r), "v": [float(np.asarray(z[k])[1, 1]) for k in keys]}
+    return out
+
+
 def collect():
     e33 = read_errors(SIM / "v033" / "evaluation" / "per_run_errors.csv")
     e34 = read_errors(SIM / "v034" / "evaluation" / "per_run_errors.csv")
+    e38 = read_errors(SIM / "v038" / "evaluation" / "per_run_errors.csv")
     with np.load(SIM / "v034" / "jacobian_2" / "jacobian_data.npz") as z:
         jd_raw, jd_wh = qd_jacobian(z, "v033", "Q_d_b"), qd_jacobian(z, "v034", "Q_d_b")
+        cmp_qd = {f"{v}__{c}": {"e": column_by_run(e33 if v == "v033" else e34, c, "rel_rmse"),
+                                "j": jacobian_centre(z, e33 if v == "v033" else e34, v, c)}
+                  for v, c, _ in COMPARE_LAPLACIAN + COMPARE_QD}
     with np.load(SIM / "v034" / "xai" / "qc_jacobian.npz") as z:
         jc_q, jc_s = qc_jacobian(z, "Q_c_C1", 1), qc_jacobian(z, "Q_c_C4", 1)
     with np.load(SIM / "v034" / "Q_d_b" / "normalization_constants.npz") as z:
@@ -254,6 +303,8 @@ def collect():
     for c in ("Q_c_C1", "Q_c_C4", "Q_d_a", "Q_d_b"):
         test[c] = {r: v for r, v in seed_means(e34, c, "test", TEST_RUNS).items()}
     qc, qd = errors_by_run(e33, QC_PANELS), errors_by_run(e33, QD_PANELS)
+    cmp_in = {c: {"e": column_by_run(e38, c, "rel_rmse"), "kappa": column_by_run(e38, c, "kappa_hat")}
+              for c, _ in COMPARE_INPUTS}
     return {
         "stencils": {"qd_raw": jd_raw.tolist(), "qd_whitened": jd_wh.tolist(),
                      "qc_q": jc_q.tolist(), "qc_s": jc_s.tolist()},
@@ -268,6 +319,8 @@ def collect():
         "v033_stencils": v033_stencils(),
         "linear_baseline": linear_baseline(),
         "whitening_scheme": whitening_scheme(),
+        "compare_qd": cmp_qd,
+        "compare_inputs": cmp_in,
     }
 
 
@@ -530,6 +583,58 @@ def fig_whitening_scheme(d, path):
     plt.close(fig)
 
 
+def scatter_runs(ax, D):
+    """One point per seed and run against log10 Ra, styled by SET_STYLE (as fig_errors)."""
+    for st, (mk, col, lab, dx) in SET_STYLE.items():
+        if st not in D:
+            continue
+        xs, ys = [], []
+        for v in D[st].values():
+            xs += [np.log10(v["ra"]) + dx] * len(v["v"])
+            ys += v["v"]
+        ax.scatter(xs, ys, marker=mk, color=col, s=90 if mk == "*" else 26, alpha=0.85, label=lab)
+
+
+E_ROW = {"key": "e", "ylabel": r"$e=\sqrt{\sum_i(\hat y_i-y_i)^2/\sum_i y_i^2}$", "log": True,
+         "hline": (1.0, "0.5", ":", r"$e=1$: $\hat y=0$")}
+J_ROW = {"key": "j", "ylabel": r"centre: $\Delta^2\,\partial\hat\psi_{ij}/\partial b_{ij}$", "log": False,
+         "ylim": (-5.5, 0.7), "hline": (-4.0, "k", "--", r"exact: $-4$")}
+K_ROW = {"key": "kappa", "ylabel": r"$\hat\kappa=\sum_i\hat Q_{d,i}\,\psi_i\,/\sum_i\psi_i^2$", "log": True,
+         "kappa": True}
+
+
+def fig_compare(cols, rows, path, suptitle=None):
+    """Models side by side (cols: (title, data)), one metric per row against log10 Ra; one point per seed and run."""
+    fig, axes = plt.subplots(len(rows), len(cols), figsize=(4.3 * len(cols), 3.8 * len(rows)), sharex=True,
+                             sharey="row", layout="constrained", squeeze=False)
+    xr = np.linspace(5.9, 8.3, 50)
+    for j, (title, data) in enumerate(cols):
+        for i, row in enumerate(rows):
+            ax = axes[i, j]
+            scatter_runs(ax, data[row["key"]])
+            if "hline" in row:
+                y, col, ls, lab = row["hline"]
+                ax.axhline(y, color=col, linestyle=ls, linewidth=1, label=lab)
+            if row.get("kappa"):
+                ax.plot(xr, (10.0 ** xr) ** -0.5, "k-", linewidth=1,
+                        label=r"exact $\kappa=(\mathrm{Ra\,Pr})^{-1/2}$, $\mathrm{Pr}=1$")
+            if row["log"]:
+                ax.set_yscale("log")
+            if "ylim" in row:
+                ax.set_ylim(*row["ylim"])
+            ax.set_xlim(xr[0], xr[-1])
+            ax.grid(True, which="both", linestyle=":", alpha=0.5)
+        axes[0, j].set_title(title, fontsize=12)
+        axes[-1, j].set_xlabel(r"$\log_{10}\mathrm{Ra}$")
+    for i, row in enumerate(rows):
+        axes[i, 0].set_ylabel(row["ylabel"], fontsize=11)
+        axes[i, 0].legend(fontsize=8)
+    if suptitle:
+        fig.suptitle(suptitle, fontsize=11)
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
 def draw(d, out):
     out.mkdir(parents=True, exist_ok=True)
     fig_stencils(d, out / "presentation_stencils.png")
@@ -541,6 +646,16 @@ def draw(d, out):
     fig_v033_stencils(d, out / "presentation_v033_qd_stencils.png")
     fig_linear_baseline(d, out / "presentation_linear_baseline_stencil.png")
     fig_whitening_scheme(d, out / "presentation_whitening_scheme.png")
+    Q = d["compare_qd"]
+    fig_compare([(t, Q[f"{v}__{c}"]) for v, c, t in COMPARE_LAPLACIAN], (E_ROW, J_ROW),
+                out / "presentation_compare_laplacian.png",
+                r"$\hat\psi$: the predicted $\nabla^2 b$;  centre coefficient: mean over interior cells")
+    fig_compare([(t, Q[f"{v}__{c}"]) for v, c, t in COMPARE_QD], (E_ROW, J_ROW),
+                out / "presentation_compare_qd.png",
+                r"$\hat\psi=\hat Q_d/\kappa$;  centre coefficient: mean over interior cells")
+    fig_compare([(t, d["compare_inputs"][c]) for c, t in COMPARE_INPUTS], (E_ROW, K_ROW),
+                out / "presentation_compare_inputs.png",
+                r"all three: whitened $3\times3$ patch of $b$;  $\psi=\nabla^2 b$ from the DNS")
 
 
 def main(argv):

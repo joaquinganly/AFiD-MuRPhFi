@@ -5,6 +5,28 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-02  Presentation figures: raw vs whitened, and the three Q_d inputs, side by side (user's request)
+----------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-02): three figures comparing models side by side by our metrics, with the user's names:
+  b -> Lap b vs b -> Lap b (whitened) (v033 vs v034 Q_d_b); (b, log10 Ra) -> Q_d vs the same whitened (v033 vs v034
+  Q_d_a); (b, log10 Ra) -> Q_d, (b, log10 Ra, Pr) -> Q_d and b -> Q_d (v034 Q_d_a, v038 Q_d_RaPr, v038 Q_d_noRa). No
+  existing figure did this: D01a and C07 show stencils only; C05b (v038/evaluation/Qd_kappa.png) has the data of the
+  third figure overlaid in one panel.
+- simulations_v2/diagnostics/presentation_figures.py: new figures 10-12 (fig_compare: one column per model, one point
+  per seed and run against log10 Ra, markers as presentation_qd_errors.png). presentation_compare_laplacian.png and
+  presentation_compare_qd.png: row 1 e per seed on each training run's training and validation block and on the test
+  runs [model vs DNS] (v033, v034 evaluation/per_run_errors.csv); row 2 the centre coefficient Delta^2 d(psi^_ij)/d(b_ij)
+  of the mean interior Jacobian (automatic differentiation, v034/jacobian_2/jacobian_data.npz), exact -4 [model].
+  presentation_compare_inputs.png: row 1 e, row 2 kappa^ with the exact kappa = (Ra Pr)^(-1/2)
+  (v038/evaluation/per_run_errors.csv). Raw networks: centre ~ 3e-4 (Q_d_b) and ~ 1e-4 (Q_d_a), e 0.44-1.0; whitened:
+  centre -3.95 to -4.02 (Q_d_b) and -3.49 to -4.91 (Q_d_a). The other nine figures came out byte-identical;
+  presentation_data.json gains "compare_qd" and "compare_inputs". Previous render moved to
+  tmp/v038/presentation_tenth_render/; log tmp/v038/presentation_figures_13.log (EXIT 0).
+- Independent review (subagent, code in its prompt): no findings. Its two flagged risks (fixed x range 5.9-8.3 and
+  y range -5.5 to 0.7 of the Jacobian row) were checked: every run and every centre value lies inside.
+- simulations_v2/"Presentation 03_12_2026"/: C04c, C04d and C05c added (copies); README.txt updated.
+
+
 2026-12-02  Presentation figure presentation_whitening_scheme.png: what whitening does (user's request)
 -------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-02): a scheme to explain whitening on the slides between C03a and C04b.
