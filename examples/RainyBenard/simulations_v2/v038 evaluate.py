@@ -5,8 +5,8 @@ Models [model output]: v038 Q_d_noRa (b -> Q_d), v038 Q_d_RaPr (b, log10 Ra, Pr 
   Q_d_a (b, log10 Ra -> Q_d); every seed. Data [DNS]: the 8 training runs (training block, frames 25..748, and
   validation block, frames 811..1000, every 3rd frame, separately) and the 2 test runs (both blocks together).
 Per model, seed, run and set [model vs DNS]:
-  e      = sqrt(sum_c (Q^_c - Q_c)^2 / sum_c Q_c^2): relative RMS error; 0 perfect, 1 = predicting zero.
-  kappa^ = sum_c Q^_c psi_c / sum_c psi_c^2, psi = Q_d / kappa = Lap b [DNS]: the least-squares amplitude of the
+  e      = sqrt(sum_i (Q^_i - Q_i)^2 / sum_i Q_i^2), Q = Q_d, i = grid cell: relative RMS error; 0 perfect, 1 = predicting zero.
+  kappa^ = sum_i Q^_i psi_i / sum_i psi_i^2, psi = Q_d / kappa = Lap b [DNS]: the least-squares amplitude of the
            prediction along the exact Laplacian, i.e. the diffusivity the network applies on average over the
            cells. kappa^ / kappa = 1 for the exact operator.
 Single-kappa reference [no network]: Q^ = c Lap b with the same c in every run. Then Q^ - Q = (c - kappa_r) Lap b,
@@ -47,8 +47,9 @@ BATCH = 8
 MODELS = (("v038", "Q_d_noRa"), ("v038", "Q_d_RaPr"), ("v034", "Q_d_a"))
 INPUTS = {"Q_d_noRa": ("b",), "Q_d_RaPr": ("b", "log10_Ra", "Pr"), "Q_d_a": ("b", "log10_Ra")}
 TEX = {"Q_d_noRa": r"$b\to Q_d$", "Q_d_RaPr": r"$(b,\log_{10}\mathrm{Ra},\mathrm{Pr})\to Q_d$",
-       "Q_d_a": r"$(b,\log_{10}\mathrm{Ra})\to Q_d$", "single_kappa": r"$c^\ast\,\nabla^2 b$"}
+       "Q_d_a": r"$(b,\log_{10}\mathrm{Ra})\to Q_d$", "single_kappa": r"single $\kappa$: $c^\ast\,\nabla^2 b$"}
 STYLE = {"Q_d_noRa": ("o", "tab:blue"), "Q_d_RaPr": ("s", "tab:orange"), "Q_d_a": ("D", "tab:green")}
+DODGE = {"Q_d_noRa": -0.03, "Q_d_RaPr": 0.0, "Q_d_a": 0.03}   # horizontal marker offset in log10 Ra, plot only
 
 
 # ============================================================
@@ -245,7 +246,7 @@ def plot(records, path):
                 x, m, lo, hi = [], [], [], []
                 for l in runs:
                     v = [r[k] for r in rec if r["run"] == l and r["set"] == st]
-                    x.append(np.log10(next(r["ra"] for r in rec if r["run"] == l)))
+                    x.append(np.log10(next(r["ra"] for r in rec if r["run"] == l)) + DODGE[n])
                     m.append(np.mean(v)); lo.append(np.mean(v) - min(v)); hi.append(max(v) - np.mean(v))
                 ax.errorbar(x, m, yerr=[lo, hi], fmt=mk, color=col, mfc=fill, capsize=3, markersize=7,
                             label=TEX[n] if st == "val" else None)
@@ -254,14 +255,14 @@ def plot(records, path):
     axes[0].plot(x, [r["rel_rmse"] for r in ref], "k--", linewidth=1, label=TEX["single_kappa"])
     axes[1].plot(x, [r["kappa_ratio"] for r in ref], "k--", linewidth=1, label=TEX["single_kappa"])
     axes[1].axhline(1.0, color="0.4", linestyle=":", label=r"$\hat\kappa=\kappa$")
-    axes[0].set_ylabel(r"$e=\sqrt{\sum_c(\hat Q_c-Q_c)^2/\sum_c Q_c^2}$")
-    axes[1].set_ylabel(r"$\hat\kappa/\kappa,\quad \hat\kappa=\sum_c\hat Q_c\psi_c/\sum_c\psi_c^2,\ \psi=\nabla^2 b$")
+    axes[0].set_ylabel(r"$e=\sqrt{\sum_i(\hat Q_{d,i}-Q_{d,i})^2/\sum_i Q_{d,i}^2}$")
+    axes[1].set_ylabel(r"$\hat\kappa/\kappa,\quad \hat\kappa=\sum_i\hat Q_{d,i}\psi_i/\sum_i\psi_i^2,\ \psi=\nabla^2 b$")
     for ax in axes:
         ax.set_yscale("log")
         ax.set_xlabel(r"$\log_{10}\mathrm{Ra}$")
         ax.grid(True, which="both", linestyle=":", alpha=0.5)
-    axes[0].legend(fontsize=9, title="filled: validation block; open: test run", title_fontsize=8)
-    axes[1].legend(fontsize=9)
+    for ax in axes:
+        ax.legend(fontsize=9, loc="lower right", title="filled: validation block; open: test run\nmarkers offset by $\\pm0.03$ in $\\log_{10}\\mathrm{Ra}$", title_fontsize=8)
     fig.savefig(path, dpi=200)
     plt.close(fig)
 

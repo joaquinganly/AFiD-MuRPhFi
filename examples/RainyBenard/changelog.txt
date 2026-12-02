@@ -5,6 +5,45 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-02  v038 results (training, evaluation); evaluation figure; handover update with Q_c Jacobian corrections
+------------------------------------------------------------------------------------------------------------------
+- Training (tmp/v038/run_v038_queue.sh; logs tmp/v038/<config>_seed<s>.log and queue.log: QUEUE DONE, EXIT 0): all six
+  models stopped by early stopping. Q_d_noRa: 109 - 112 epochs, best epoch 97 - 100, best validation loss
+  4.57e-2 - 4.79e-2. Q_d_RaPr: 118 - 122 epochs, best epoch 106 - 110, best validation loss 1.95e-4 - 2.96e-4. Final
+  learning rates 4.9e-7 - 1.6e-5. Outputs simulations_v2/v038/<config>/.
+- simulations_v2/"v038 evaluate.py" run (log tmp/v038/evaluate.log, 8.9 min, EXIT 0); outputs
+  simulations_v2/v038/evaluation/ (summary.txt, per_run_errors.csv, Qd_kappa.png). Checks: v034 Q_d_a recomputed equals
+  v034/evaluation/per_run_errors.csv (largest relative difference 0); v038 validation loss recomputed from the saved
+  models equals the Keras history at the best epoch (relative difference <= 2.3e-7).
+- Result, Q_d_noRa (b -> Q_d, no Ra) [model vs DNS; means over the 3 seeds, validation blocks of the 8 training runs]:
+  e = 0.10 - 0.32 and kappa^/kappa = 0.85 - 1.16, while kappa changes by a factor 10 over the training runs.
+  Single-kappa reference [no network]: e_r = 0.16 - 0.84. Q_d_noRa has the lower e on 6 of the 8 validation blocks
+  (not at Ra 2.5e7 and 5e7, either side of the Ra where c* = kappa, 3.72e7) and in both test runs (0.20 vs 0.52 at
+  Ra 8.7e6; 0.41 vs 1.01 at Ra 1.5e8). kappa^ changes by a factor 8.1 from Ra 1e6 to 1e8 (exact: 10). So the network
+  takes information about kappa from the b field; which information it uses is not tested.
+- Result, Q_d_RaPr vs v034 Q_d_a (the same inputs plus the constant Pr = 1) [model vs DNS; seed means]. Expectation
+  stated before the run (2026-12-01): equal within the seed spread, because a constant input is equivalent to a bias.
+  Not met: e is lower by a factor 1.4 - 2.0 on all 8 validation blocks and 1.3 on the test run Ra 8.7e6, with
+  non-overlapping seed ranges; equal within the seed spread on the test run Ra 1.5e8 (0.183 vs 0.175).
+  kappa^/kappa = 0.997 - 1.004 (Q_d_RaPr) and 0.993 - 1.013 (Q_d_a) on the validation blocks; 1.18 and 1.17 at
+  Ra 1.5e8. Hypotheses, not tested: (a) different initial weights (the layer after the whitening has one more input
+  channel, so the same seed draws different weights); (b) different training dynamics from the extra constant input
+  (a second bias pathway with its own Adam step size). Possible control, not agreed: Q_d_RaPr with Pr fed as 0.
+- simulations_v2/"v038 evaluate.py": figure and docstring only, no number changes. The cell index is i, not c (Q_c is
+  the condensation term); the reference line is labelled "single kappa: c* Lap b"; both panels carry the filled/open
+  legend title, legends in the lower right (they hid points at Ra 1e6 and 5e6); markers offset by +-0.03 in log10 Ra
+  (DODGE; Q_d_RaPr and Q_d_a overlapped, found by the independent review). Qd_kappa.png redrawn twice from
+  v038/evaluation/per_run_errors.csv with the edited plot(); the earlier renders moved to
+  tmp/v038/evaluation_first_render/ and tmp/v038/evaluation_second_render/. Test tests/test_v038_evaluate.py:
+  0 failures (tmp/v038/test_v038_evaluate_3.log).
+- Handover (claude.ai project doc claude/rainy_benard_v2_handover.md) updated: new sec. 7.14 (v038, presentation
+  material, v034 C4 diagnostic), sec. 8, 9 and references. Sec. 7.12 follow-up corrected against
+  v034/xai/qc_jacobian.npz (pooled 'train' medians): C1 at most 0.029 (centre 0.024 dQ^/dq, 0.028 dQ^/dz, v034 seed 42;
+  was 0.013, see the previous entry); C2 centre |dQ^/db| <= 0.027 and |dQ^/dz| <= 0.15 (v033 seed 42; <= 0.043 for the
+  other five models), up to 0.24 over the 9 entries (was <= 0.09); C3 at most 0.003 at the centre, 0.008 over the 9
+  entries (v033 seed 43; was 0.004). Conclusions unchanged (all far below the exact 20 - 75.6).
+
+
 2026-12-01  v038 (Q_d without Ra; with Ra and Pr): scripts, tests, training queue; presentation figures; v034 Q_c_C4 diagnostic
 ------------------------------------------------------------------------------------------------------------------------------
 - Agreed with the user (2026-12-01, preparation of the supervisor meeting): (1) two more Q_d configurations of the v034
