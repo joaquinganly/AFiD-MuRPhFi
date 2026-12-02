@@ -5,6 +5,30 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-02  Presentation figures changed at the user's request: real-eigenvalue panel; Qd_kappa.png simplified
+--------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-02): replace the schematic two-eigenvalue bowls of presentation_whitening.png by a panel
+  with the real eigenvalues; in v038/evaluation/Qd_kappa.png remove the single-kappa line, the legend title on
+  filled/open markers and the marker offsets, and drop kappa^/kappa from the y label.
+- simulations_v2/diagnostics/presentation_figures.py: panel (a) is now f_k(t) = 1 - (1 - eta lambda_k)^t, plain
+  gradient descent on the linear least-squares loss with Hessian C = Cov(x) (Nocedal & Wright 2006, sec. 3.3),
+  eta = 1/lambda_1, lambda_k the pooled eigenvalues of the v034 whitening layer [DNS only]
+  (v034/Q_d_b/normalization_constants.npz; lambda_k/lambda_1 = 4.5e-5, 1.8e-7, 4.9e-11 for k = 2, 4, 9); whitened:
+  every direction in one step; marker at t = 1.6e4 (v033 Adam updates). At t = 1.6e4: f_2 = 0.51, f_4 = 2.9e-3,
+  f_9 = 7.8e-7. Panel (b) is the former (c). presentation_data.json gains "eigenvalues". The stencils and physics
+  figures came out byte-identical (md5 unchanged); previous render moved to tmp/v038/presentation_second_render/;
+  log tmp/v038/presentation_figures_3.log.
+- simulations_v2/"v038 evaluate.py", plot() only (no number changes): the right panel shows
+  kappa^ = (kappa^/kappa) kappa_r with the exact kappa = (Ra Pr)^(-1/2) line (Pr from the run label) instead of the
+  ratio; single-kappa line and marker offsets removed (DODGE dropped; marker sizes 7, 9, 5 so that the overlapping
+  Q_d_RaPr and Q_d_a markers both show); legend title removed at the user's request (filled = validation block,
+  open = test run, now stated in the plot docstring only). The single-kappa rows stay in summary.txt and
+  per_run_errors.csv. Qd_kappa.png redrawn from per_run_errors.csv; previous render moved to
+  tmp/v038/evaluation_third_render/. Test tests/test_v038_evaluate.py: 0 failures (tmp/v038/test_v038_evaluate_4.log).
+- simulations_v2/"Presentation 03_12_2026"/: C04b and C05b replaced by the new figures (earlier copies moved to
+  tmp/v038/presentation_folder_old/); README.txt updated (C10a and C10b marked "not shown", the user's decision).
+
+
 2026-12-02  Folder simulations_v2/"Presentation 03_12_2026": figures for the supervisor meeting (copies only)
 -------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-02): one folder with every figure needed for the supervisor meeting of 2026-12-03,

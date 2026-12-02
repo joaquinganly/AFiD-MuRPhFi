@@ -12,12 +12,19 @@ supervisor meeting, redrawn from stored results only (nothing is recomputed).
       medians (v034/xai/qc_jacobian.npz; handover 7.12 follow-up). Exact: gamma/tau = 20 at the centre, 0 elsewhere.
     Under each network: e = sqrt(sum (p - y)^2 / sum y^2) on the validation blocks, range over the 8 training
       runs of the seed means (v033/evaluation, v034/evaluation per_run_errors.csv).
- 2. presentation_whitening.png - why whitening works.
-    (a), (b) schematic: gradient descent w <- w - eta grad f on f(w) = (lambda_1 w_1^2 + lambda_2 w_2^2) / 2,
-      with lambda_1 / lambda_2 = 100 (a; the real input patches have 1e9 to 1e12) and 1 (b, whitened);
-      eta = 1.8 / lambda_1, the largest stable step is 2 / lambda_1 (each component is multiplied by
-      1 - eta lambda_k per step; Nocedal & Wright 2006, sec. 3.3).
-    (c) data: validation loss (1/8) sum_r e_r^2 of the linear 3 x 3 model of Lap b on raw and on whitened
+ 2. presentation_whitening.png - why whitening works (changed 2026-12-02 at the user's request: the schematic
+    two-eigenvalue bowls were replaced by panel (a) with the real eigenvalues).
+    (a) plain gradient descent w <- w - eta grad l on the linear least-squares loss
+      l(w) = (1/2) E[(w . x - y)^2], whose Hessian is C = Cov(x) = sum_k lambda_k v_k v_k^T: the error along v_k is
+      multiplied by (1 - eta lambda_k) per step, so after t steps the learned fraction is
+      f_k(t) = 1 - (1 - eta lambda_k)^t (Nocedal & Wright 2006, sec. 3.3). eta = 1 / lambda_1 (the stability limit
+      is 2 / lambda_1, so no stable step is more than 2 times faster). lambda_k: the eigenvalues of the pooled
+      covariance of the 3 x 3 patches of the normalised b in the training blocks [DNS only]
+      (v034/Q_d_b/normalization_constants.npz, the v034 whitening layer; handover 7.7); k = 1, 2, 4, 9 are the
+      templates mean, d_z, d_z^2, d_z^2 d_y^2 (handover 7.10). Whitened: lambda~_k = 1 for every k, so with
+      eta = 1 every direction is learned in one step. Marker: 1.6e4, the largest number of Adam updates of the
+      saved v033 Q_d models (handover 7.3); for Adam and a ReLU network f_k is a guide, not exact (handover 7.6).
+    (b) data: validation loss (1/8) sum_r e_r^2 of the linear 3 x 3 model of Lap b on raw and on whitened
       patches, same data, loss and optimiser (v033/linear_conv_test/summary.txt; handover 7.5), and the
       float32 floor (the exact operator on the float32 b).
  3. presentation_physics_given.png - handing the physics to the network: e on the two test runs (Ra 8.7e6,
@@ -46,6 +53,8 @@ TEST_RUNS = ["Ra_8.7e6_Pr_1", "Ra_1.5e8_Pr_1"]
 SEEDS = (42, 43, 44)
 GAMMA_TAU = 20.0
 L = np.array([[0., 1., 0.], [1., -4., 1.], [0., 1., 0.]])
+LEARN_K = ((1, "mean"), (2, r"$\partial_z$"), (4, r"$\partial_z^2$"), (9, r"$\partial_z^2\partial_y^2$"))
+V033_UPDATES = 1.6e4   # largest number of Adam updates of the saved v033 Q_d models (handover 7.3)
 
 
 # ============================================================
@@ -110,6 +119,10 @@ def collect():
         jd_raw, jd_wh = qd_jacobian(z, "v033", "Q_d_b"), qd_jacobian(z, "v034", "Q_d_b")
     with np.load(SIM / "v034" / "xai" / "qc_jacobian.npz") as z:
         jc_q, jc_s = qc_jacobian(z, "Q_c_C1", 1), qc_jacobian(z, "Q_c_C4", 1)
+    with np.load(SIM / "v034" / "Q_d_b" / "normalization_constants.npz") as z:
+        lam = np.asarray(z["whiten_eigenvalues"], dtype=np.float64)
+    if lam.shape != (9,) or not np.all(np.diff(lam) <= 0) or lam[-1] <= 0:
+        raise ValueError(f"unexpected whitening eigenvalues {lam}")
     test = {}
     for c in ("Q_c_C1", "Q_c_C4", "Q_d_a", "Q_d_b"):
         test[c] = {r: v for r, v in seed_means(e34, c, "test", TEST_RUNS).items()}
@@ -119,6 +132,7 @@ def collect():
         "e_val": {"qd_raw": val_range(e33, "Q_d_b"), "qd_whitened": val_range(e34, "Q_d_b"),
                   "qc_q": val_range(e34, "Q_c_C1"), "qc_s": val_range(e34, "Q_c_C4")},
         "linear": linear_history(SIM / "v033" / "linear_conv_test" / "summary.txt"),
+        "eigenvalues": lam.tolist(),
         "test": test,
     }
 
@@ -184,43 +198,41 @@ def fig_stencils(d, path):
     plt.close(fig)
 
 
-def gd_path(lam, eta, w0, steps):
-    w = np.array(w0, dtype=float)
-    path = [w.copy()]
-    for _ in range(steps):
-        w = w - eta * lam * w
-        path.append(w.copy())
-    return np.array(path)
-
-
-def bowl_panel(ax, lam, title):
-    g = np.linspace(-1.1, 1.1, 301)
-    W1, W2 = np.meshgrid(g, g)
-    F = 0.5 * (lam[0] * W1 ** 2 + lam[1] * W2 ** 2)
-    ax.contour(W1, W2, F, levels=np.geomspace(F.max() * 1e-4, F.max(), 12), colors="0.6", linewidths=0.8)
-    p = gd_path(lam, 1.8 / lam[0], (0.9, 0.9), 40)
-    ax.plot(p[:, 0], p[:, 1], "o-", color="tab:red", markersize=3, linewidth=1,
-            label=r"$w_{t+1}=w_t-\eta\nabla f$, $\eta=1.8/\lambda_1$")
-    ax.plot([0], [0], "k*", markersize=12, label=r"$\min f$")
-    ax.legend(fontsize=9, loc="lower left")
-    ax.set_xlabel(r"$w_1$"); ax.set_ylabel(r"$w_2$")
-    ax.set_aspect("equal")
-    ax.set_title(title, fontsize=12)
+def learned_fraction(lam_k, eta, t):
+    """f(t) = 1 - (1 - eta lam_k)^t for 0 < eta lam_k <= 1, without round-off for small eta lam_k."""
+    a = eta * lam_k
+    if a >= 1.0:
+        return np.ones_like(t)
+    return -np.expm1(t * np.log1p(-a))
 
 
 def fig_whitening(d, path):
-    lin = d["linear"]
-    fig, axes = plt.subplots(1, 3, figsize=(15, 4.8), layout="constrained")
-    bowl_panel(axes[0], np.array([1.0, 0.01]), r"(a) $\lambda_1/\lambda_2=10^2$, 40 steps")
-    bowl_panel(axes[1], np.array([1.0, 1.0]), r"(b) $\lambda_1/\lambda_2=1$, 40 steps")
-    ax = axes[2]
+    lam, lin = np.array(d["eigenvalues"]), d["linear"]
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5.8), layout="constrained")
+    ax = axes[0]
+    t = np.logspace(0, 12, 481)
+    ax.semilogx(t, np.ones_like(t), color="tab:orange", linewidth=7, alpha=0.35,
+                label=r"whitened $\tilde{\mathbf{x}}$, every $k$ ($\tilde\lambda_k=1$)")
+    for (k, name), col in zip(LEARN_K, ("0.25", "tab:purple", "tab:blue", "tab:cyan")):
+        ax.semilogx(t, learned_fraction(lam[k - 1], 1.0 / lam[0], t), color=col, linewidth=1.8,
+                    label=rf"raw $\mathbf{{x}}$, $k={k}$ ({name}): $\lambda_k/\lambda_1={sci(lam[k - 1] / lam[0])}$")
+    ax.axvline(V033_UPDATES, color="tab:red", linestyle=":", linewidth=1.5,
+               label=r"$t=1.6\times10^4$: v033 training")
+    ax.set_xlim(1, 1e12)
+    ax.set_ylim(-0.02, 1.08)
+    ax.set_xlabel(r"gradient-descent steps $t$")
+    ax.set_ylabel(r"learned fraction $1-(1-\eta\lambda_k)^t$, $\eta=1/\lambda_1$")
+    ax.set_title(r"(a) direction $\mathbf{v}_k$ of $C=\mathrm{Cov}(\mathbf{x})$, real $\lambda_k$", fontsize=12)
+    ax.legend(fontsize=8.5, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2)
+    ax.grid(True, which="major", linestyle=":", alpha=0.5)
+    ax = axes[1]
     ax.semilogy(lin["epoch"], lin["raw_val"], "o-", color="tab:blue", label=r"raw $\mathbf{x}$")
     ax.semilogy(lin["epoch"], lin["whitened_val"], "s-", color="tab:orange", label=r"whitened $\tilde{\mathbf{x}}$")
     ax.axhline(lin["floor"], color="k", linestyle=":", label="float32 floor")
     ax.set_xlabel("epoch")
     ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
     ax.set_ylabel(r"$\frac{1}{8}\sum_{r=1}^{8} e_r^2$")
-    ax.set_title(r"(c) linear $3\times3$ model of $\nabla^2 b$", fontsize=12)
+    ax.set_title(r"(b) linear $3\times3$ model of $\nabla^2 b$", fontsize=12)
     ax.legend()
     ax.grid(True, which="both", linestyle=":", alpha=0.5)
     fig.savefig(path, dpi=200)

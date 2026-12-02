@@ -47,9 +47,8 @@ BATCH = 8
 MODELS = (("v038", "Q_d_noRa"), ("v038", "Q_d_RaPr"), ("v034", "Q_d_a"))
 INPUTS = {"Q_d_noRa": ("b",), "Q_d_RaPr": ("b", "log10_Ra", "Pr"), "Q_d_a": ("b", "log10_Ra")}
 TEX = {"Q_d_noRa": r"$b\to Q_d$", "Q_d_RaPr": r"$(b,\log_{10}\mathrm{Ra},\mathrm{Pr})\to Q_d$",
-       "Q_d_a": r"$(b,\log_{10}\mathrm{Ra})\to Q_d$", "single_kappa": r"single $\kappa$: $c^\ast\,\nabla^2 b$"}
-STYLE = {"Q_d_noRa": ("o", "tab:blue"), "Q_d_RaPr": ("s", "tab:orange"), "Q_d_a": ("D", "tab:green")}
-DODGE = {"Q_d_noRa": -0.03, "Q_d_RaPr": 0.0, "Q_d_a": 0.03}   # horizontal marker offset in log10 Ra, plot only
+       "Q_d_a": r"$(b,\log_{10}\mathrm{Ra})\to Q_d$"}
+STYLE = {"Q_d_noRa": ("o", "tab:blue", 7), "Q_d_RaPr": ("s", "tab:orange", 9), "Q_d_a": ("D", "tab:green", 5)}
 
 
 # ============================================================
@@ -232,37 +231,48 @@ def summary_text(records, c_star, checks, v034_diff, train):
     return "\n".join(L) + "\n"
 
 
+def run_pr(run):
+    """Pr of a run label Ra_<Ra>_Pr_<Pr>."""
+    return float(run.split("_Pr_")[1])
+
+
 def plot(records, path):
+    """Left: e per run. Right: kappa^ per run (kappa^ = (kappa^/kappa) kappa_r, kappa_r = (Ra Pr)^(-1/2)) and the
+    exact kappa(Ra). Marker: mean over the seeds; bar: min-max over the seeds; filled: validation block of a
+    training run; open: test run (not written in the legend, at the user's request, 2026-12-02)."""
     fig, axes = plt.subplots(1, 2, figsize=(14, 5.2), layout="constrained")
-    for n, (mk, col) in STYLE.items():
+    value = {0: lambda r: r["rel_rmse"], 1: lambda r: r["kappa_ratio"] * (r["ra"] * run_pr(r["run"])) ** -0.5}
+    for n, (mk, col, ms) in STYLE.items():
         rec = [r for r in records if r["config"] == n and r["set"] in ("val", "test")]
         if not rec:
             continue
-        for k, ax in (("rel_rmse", axes[0]), ("kappa_ratio", axes[1])):
+        for a, ax in enumerate(axes):
             for st, fill in (("val", col), ("test", "none")):
                 runs = sorted({r["run"] for r in rec if r["set"] == st}, key=lambda l: next(r["ra"] for r in rec if r["run"] == l))
                 if not runs:
                     continue
                 x, m, lo, hi = [], [], [], []
                 for l in runs:
-                    v = [r[k] for r in rec if r["run"] == l and r["set"] == st]
-                    x.append(np.log10(next(r["ra"] for r in rec if r["run"] == l)) + DODGE[n])
+                    v = [value[a](r) for r in rec if r["run"] == l and r["set"] == st]
+                    x.append(np.log10(next(r["ra"] for r in rec if r["run"] == l)))
                     m.append(np.mean(v)); lo.append(np.mean(v) - min(v)); hi.append(max(v) - np.mean(v))
-                ax.errorbar(x, m, yerr=[lo, hi], fmt=mk, color=col, mfc=fill, capsize=3, markersize=7,
+                ax.errorbar(x, m, yerr=[lo, hi], fmt=mk, color=col, mfc=fill, capsize=3, markersize=ms,
                             label=TEX[n] if st == "val" else None)
-    ref = sorted([r for r in records if r["config"] == "single_kappa" and r["set"] in ("val", "test")], key=lambda r: r["ra"])
-    x = np.log10([r["ra"] for r in ref])
-    axes[0].plot(x, [r["rel_rmse"] for r in ref], "k--", linewidth=1, label=TEX["single_kappa"])
-    axes[1].plot(x, [r["kappa_ratio"] for r in ref], "k--", linewidth=1, label=TEX["single_kappa"])
-    axes[1].axhline(1.0, color="0.4", linestyle=":", label=r"$\hat\kappa=\kappa$")
+    prs = {run_pr(r["run"]) for r in records}
+    if len(prs) != 1:
+        raise ValueError(f"one Pr expected for the exact kappa line, found {sorted(prs)}")
+    pr = prs.pop()
+    lra = np.log10([r["ra"] for r in records])
+    xr = np.linspace(lra.min(), lra.max(), 50)
+    axes[1].plot(xr, (10.0 ** xr * pr) ** -0.5, "k-", linewidth=1, label=r"exact $\kappa=(\mathrm{Ra\,Pr})^{-1/2}$")
     axes[0].set_ylabel(r"$e=\sqrt{\sum_i(\hat Q_{d,i}-Q_{d,i})^2/\sum_i Q_{d,i}^2}$")
-    axes[1].set_ylabel(r"$\hat\kappa/\kappa,\quad \hat\kappa=\sum_i\hat Q_{d,i}\psi_i/\sum_i\psi_i^2,\ \psi=\nabla^2 b$")
+    axes[1].set_ylabel(r"$\hat\kappa=\sum_i\hat Q_{d,i}\,\psi_i\,/\sum_i\psi_i^2,\quad\psi=\nabla^2 b$")
     for ax in axes:
         ax.set_yscale("log")
         ax.set_xlabel(r"$\log_{10}\mathrm{Ra}$")
         ax.grid(True, which="both", linestyle=":", alpha=0.5)
-    for ax in axes:
-        ax.legend(fontsize=9, loc="lower right", title="filled: validation block; open: test run\nmarkers offset by $\\pm0.03$ in $\\log_{10}\\mathrm{Ra}$", title_fontsize=8)
+    axes[0].legend(fontsize=10, loc="lower right")
+    axes[1].legend(fontsize=10, loc="lower left")
     fig.savefig(path, dpi=200)
     plt.close(fig)
 
