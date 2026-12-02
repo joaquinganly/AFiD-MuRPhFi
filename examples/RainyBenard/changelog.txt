@@ -5,6 +5,17 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-02  presentation_resolution.png reduced to one panel, without Ra 2e8 (user's request)
+-----------------------------------------------------------------------------------------
+- Asked by the user (2026-12-02): keep only the grid-spacing panel and leave out the Ra 2e8 run.
+  simulations_v2/diagnostics/presentation_figures.py: fig_resolution draws max(dz, dy)/(pi eta_K) only, for the 8
+  training and 2 test runs; "resolution" in presentation_data.json holds ra, groetzbach and eta_min. The
+  boundary-layer panel and the Ra 2e8 marker are removed (their numbers stay in tmp/v2_checks*/summary.txt). The other
+  figures came out byte-identical; previous render moved to tmp/v038/presentation_fourth_render/; log
+  tmp/v038/presentation_figures_5.log. "Presentation 03_12_2026"/A04b_presentation_resolution.png replaced (earlier
+  copy moved to tmp/v038/presentation_folder_old/); README.txt updated.
+
+
 2026-12-02  Presentation figure presentation_resolution.png: resolution of the DNS against Ra
 --------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-02): one plot showing that the v2 DNS resolves the relevant scales.
