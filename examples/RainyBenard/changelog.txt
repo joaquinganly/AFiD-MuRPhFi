@@ -5,6 +5,22 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-02  Presentation figure presentation_qd_errors.png: v033 Q_d errors per run, no z-profile reference
+-----------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-02): the same redraw as C01b (entry below) for v033/evaluation/Qd_errors_by_run.png.
+- simulations_v2/diagnostics/presentation_figures.py: new figure 6, presentation_qd_errors.png, drawn from
+  v033/evaluation/per_run_errors.csv (nothing recomputed) [model vs DNS]: e of each seed of v033 Q_d_a
+  (b, log10 Ra -> Q_d) and Q_d_b (b -> Q_d / kappa; kappa is constant within a run, so e is the same in Q_d units).
+  fig_qc_errors generalised to fig_errors(E, panels, path) and its data to errors_by_run(rows, panels); QC_SET_STYLE
+  renamed SET_STYLE. presentation_data.json gains "qd_errors"; all 108 plotted values equal the CSV; the other five
+  figures, C01b's included, came out byte-identical (md5). A first render from the v034 CSV (request misread) moved to
+  tmp/v038/presentation_qd_errors_v034_draft/; previous render to tmp/v038/presentation_sixth_render/; logs
+  tmp/v038/presentation_figures_8.log and _9.log (EXIT 0).
+- Independent reviews (subagent, code in its prompt): no finding applies (a one-panel figure is never drawn; kappa is
+  constant per run; the shared y axis is as in the original).
+- Not copied into "Presentation 03_12_2026": the v033 Q_d errors figure is not in that folder.
+
+
 2026-12-02  Presentation figure C01b redrawn: v033 Q_c errors per run, no z-profile reference (user's request)
 --------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-02): redraw "Presentation 03_12_2026"/C01b (v033/evaluation/Qc_errors_by_run.png) without

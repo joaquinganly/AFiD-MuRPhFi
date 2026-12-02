@@ -42,6 +42,10 @@ supervisor meeting, redrawn from stored results only (nothing is recomputed).
     Q_c_C4 on each training run's training and validation block and on the test runs (both blocks), read from
     v033/evaluation/per_run_errors.csv. Changes from the original: no best-z-profile reference, panel titles give the
     inputs only, the y label is the formula of e. Dotted: e = 1, the error of predicting 0.
+ 6. presentation_qd_errors.png - the same for the v033 diffusion models (raw-input CNN; redraw of
+    v033/evaluation/Qd_errors_by_run.png at the user's request, 2026-12-02) [model vs DNS]: Q_d_a (b, log10 Ra -> Q_d)
+    and Q_d_b (b -> Q_d / kappa; kappa is constant within a run, so e is the same in Q_d units), from
+    v033/evaluation/per_run_errors.csv; same changes as figure 5.
 Usage : python diagnostics/presentation_figures.py           (draws into simulations_v2/figures/presentation/)
         python diagnostics/presentation_figures.py --dump    (prints the plotted numbers as JSON; draws nothing)
 """
@@ -70,9 +74,10 @@ LEARN_K = ((1, "mean"), (2, r"$\partial_z$"), (4, r"$\partial_z^2$"), (9, r"$\pa
 V033_UPDATES = 1.6e4   # largest number of Adam updates of the saved v033 Q_d models (handover 7.3)
 QC_PANELS = (("Q_c_C1", r"$(b,\,q,\,z)\to Q_c$"), ("Q_c_C2", r"$(b,\,q-q_s,\,z)\to Q_c$"),
              ("Q_c_C3", r"$(b,\,q)\to Q_c$"), ("Q_c_C4", r"$(b,\,q-q_s)\to Q_c$"))
-QC_SET_STYLE = {"train": ("o", "tab:blue", "training block", -0.025),      # as v033 evaluate.py
-                "val": ("s", "tab:orange", "validation block", 0.025),
-                "test": ("*", "tab:red", "test run", 0.0)}
+QD_PANELS = (("Q_d_a", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$"), ("Q_d_b", r"$b\to Q_d/\kappa$"))
+SET_STYLE = {"train": ("o", "tab:blue", "training block", -0.025),      # as v033 evaluate.py
+             "val": ("s", "tab:orange", "validation block", 0.025),
+             "test": ("*", "tab:red", "test run", 0.0)}
 
 
 # ============================================================
@@ -106,6 +111,17 @@ def run_ra(rows, run):
     if len(v) != 1:
         raise ValueError(f"{run}: Ra values {sorted(v)} in the errors file")
     return v.pop()
+
+
+def errors_by_run(rows, panels):
+    """{config: {set: {run: {"ra": Ra, "e": [e per seed]}}}} for the configurations of `panels`."""
+    out = {}
+    for c, _ in panels:
+        out[c] = {}
+        for st, runs in (("train", TRAIN_RUNS), ("val", TRAIN_RUNS), ("test", TEST_RUNS)):
+            e = seed_means(rows, c, st, runs)
+            out[c][st] = {r: {"ra": run_ra(rows, r), "e": e[r]} for r in runs}
+    return out
 
 
 def qd_jacobian(z, version, config):
@@ -165,12 +181,7 @@ def collect():
     test = {}
     for c in ("Q_c_C1", "Q_c_C4", "Q_d_a", "Q_d_b"):
         test[c] = {r: v for r, v in seed_means(e34, c, "test", TEST_RUNS).items()}
-    qc = {}
-    for c, _ in QC_PANELS:
-        qc[c] = {}
-        for st, runs in (("train", TRAIN_RUNS), ("val", TRAIN_RUNS), ("test", TEST_RUNS)):
-            e = seed_means(e33, c, st, runs)
-            qc[c][st] = {r: {"ra": run_ra(e33, r), "e": e[r]} for r in runs}
+    qc, qd = errors_by_run(e33, QC_PANELS), errors_by_run(e33, QD_PANELS)
     return {
         "stencils": {"qd_raw": jd_raw.tolist(), "qd_whitened": jd_wh.tolist(),
                      "qc_q": jc_q.tolist(), "qc_s": jc_s.tolist()},
@@ -181,6 +192,7 @@ def collect():
         "resolution": resolution(),
         "test": test,
         "qc_errors": qc,
+        "qd_errors": qd,
     }
 
 
@@ -329,11 +341,11 @@ def fig_physics(d, path):
     plt.close(fig)
 
 
-def fig_qc_errors(d, path):
-    E = d["qc_errors"]
-    fig, axes = plt.subplots(1, len(QC_PANELS), figsize=(16, 4.4), sharey=True, layout="constrained")
-    for ax, (cfg, title) in zip(axes, QC_PANELS):
-        for st, (mk, col, lab, dx) in QC_SET_STYLE.items():
+def fig_errors(E, panels, path):
+    """e per run and seed against log10 Ra, one panel per configuration (figures 5 and 6)."""
+    fig, axes = plt.subplots(1, len(panels), figsize=(4 * len(panels), 4.4), sharey=True, layout="constrained")
+    for ax, (cfg, title) in zip(axes, panels):
+        for st, (mk, col, lab, dx) in SET_STYLE.items():
             xs, ys = [], []
             for v in E[cfg][st].values():
                 xs += [np.log10(v["ra"]) + dx] * len(v["e"])
@@ -356,7 +368,8 @@ def draw(d, out):
     fig_whitening(d, out / "presentation_whitening.png")
     fig_physics(d, out / "presentation_physics_given.png")
     fig_resolution(d, out / "presentation_resolution.png")
-    fig_qc_errors(d, out / "presentation_qc_errors.png")
+    fig_errors(d["qc_errors"], QC_PANELS, out / "presentation_qc_errors.png")
+    fig_errors(d["qd_errors"], QD_PANELS, out / "presentation_qd_errors.png")
 
 
 def main(argv):
