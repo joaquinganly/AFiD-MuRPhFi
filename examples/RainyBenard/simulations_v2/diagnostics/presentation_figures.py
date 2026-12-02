@@ -30,6 +30,15 @@ supervisor meeting, redrawn from stored results only (nothing is recomputed).
  3. presentation_physics_given.png - handing the physics to the network: e on the two test runs (Ra 8.7e6,
     1.5e8; never trained on), seed mean with min-max bars, v034: condensation with input q (C1) or s (C4);
     diffusion with log10 Ra as input (Q_d_a: must learn kappa) or kappa divided out (Q_d_b).
+ 4. presentation_resolution.png - resolution of the DNS (added 2026-12-02 at the user's request), from the
+    outputs of diagnostics/check_v2_runs.py (tmp/v2_checks*/summary.json) [DNS only]; filled: training runs, open:
+    test runs, x: Ra 2e8, dropped from the test set (handover sec. 6).
+    (a) max(dz, dy) / (pi eta_K), eta_K = (nu^3 / eps)^(1/4), eps = nu <d_j u_i d_j u_i>_y from means.h5 at the
+      most dissipative height, smallest eta_K over t >= 10; Groetzbach's criterion <= 1 (Groetzbach 1983, as
+      stated by Wagner, Shishkina & Wagner 2014, sec. 2.3, with a volume-time mean eps).
+    (b) cells across the thinnest boundary layer, delta / dz with delta = H / (2 Nu_m,max) (Shishkina et al.
+      2010, eq. 13), Nu_m the moist Nusselt number at either wall, largest over t >= 20; guideline
+      0.35 Ra^0.15 (their eq. 44, fitted at Pr ~ 0.7).
 Usage : python diagnostics/presentation_figures.py           (draws into simulations_v2/figures/presentation/)
         python diagnostics/presentation_figures.py --dump    (prints the plotted numbers as JSON; draws nothing)
 """
@@ -47,6 +56,8 @@ import matplotlib.ticker
 
 SIM = Path(__file__).resolve().parents[1]
 OUT = SIM / "figures" / "presentation"
+CHECKS = SIM.parents[2] / "tmp"     # outputs of diagnostics/check_v2_runs.py (repository-root tmp/)
+DROPPED = "Ra_2e8_Pr_1"
 TRAIN_RUNS = ["Ra_1e6_Pr_1", "Ra_5e6_Pr_1", "Ra_7.5e6_Pr_1", "Ra_1e7_Pr_1",
               "Ra_1.75e7_Pr_1", "Ra_2.5e7_Pr_1", "Ra_5e7_Pr_1", "Ra_1e8_Pr_1"]
 TEST_RUNS = ["Ra_8.7e6_Pr_1", "Ra_1.5e8_Pr_1"]
@@ -112,6 +123,19 @@ def linear_history(path):
     return {"epoch": a[:, 0].tolist(), "raw_val": a[:, 2].tolist(), "whitened_val": a[:, 4].tolist(), "floor": floor}
 
 
+def resolution():
+    """Groetzbach ratio and boundary-layer cells per run from check_v2_runs.py's summary.json files."""
+    rows = {}
+    for sub in ("v2_checks", "v2_checks_test", "v2_checks_test2"):
+        for r in json.loads((CHECKS / sub / "summary.json").read_text()):
+            rows[r["run"]] = {"ra": r["ra"], "groetzbach": r["groetzbach"], "bl_cells": r["bl_cells"]}
+    want = TRAIN_RUNS + TEST_RUNS + [DROPPED]
+    missing = [w for w in want if w not in rows]
+    if missing:
+        raise KeyError(f"summary.json lacks {missing}")
+    return {w: rows[w] for w in want}
+
+
 def collect():
     e33 = read_errors(SIM / "v033" / "evaluation" / "per_run_errors.csv")
     e34 = read_errors(SIM / "v034" / "evaluation" / "per_run_errors.csv")
@@ -133,6 +157,7 @@ def collect():
                   "qc_q": val_range(e34, "Q_c_C1"), "qc_s": val_range(e34, "Q_c_C4")},
         "linear": linear_history(SIM / "v033" / "linear_conv_test" / "summary.txt"),
         "eigenvalues": lam.tolist(),
+        "resolution": resolution(),
         "test": test,
     }
 
@@ -239,6 +264,34 @@ def fig_whitening(d, path):
     plt.close(fig)
 
 
+def fig_resolution(d, path):
+    R = d["resolution"]
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.6), layout="constrained")
+    xs = np.linspace(5.9, 8.45, 100)
+    for ax, key in ((axes[0], "groetzbach"), (axes[1], "bl_cells")):
+        for runs, fill in ((TRAIN_RUNS, "tab:blue"), (TEST_RUNS, "none")):
+            ax.plot([np.log10(R[r]["ra"]) for r in runs], [R[r][key] for r in runs], "o", color="tab:blue",
+                    mfc=fill, markersize=8)
+        ax.plot(np.log10(R[DROPPED]["ra"]), R[DROPPED][key], "x", color="0.4", markersize=9, mew=2,
+                label=r"$\mathrm{Ra}=2\times10^8$ (dropped)")
+        ax.set_xlabel(r"$\log_{10}\mathrm{Ra}$")
+        ax.set_xlim(xs[0], xs[-1])
+        ax.grid(True, linestyle=":", alpha=0.5)
+    axes[0].axhline(1.0, color="tab:red", linestyle="--", label=r"limit $\leq 1$ (Grötzbach 1983)")
+    axes[0].set_ylim(0, 1.15)
+    axes[0].set_ylabel(r"$\Delta/(\pi\,\eta_K)$,  $\eta_K=(\nu^3/\varepsilon)^{1/4}$")
+    axes[0].set_title(r"(a) grid spacing vs. Kolmogorov length", fontsize=12)
+    axes[1].plot(xs, 0.35 * (10.0 ** xs) ** 0.15, "--", color="tab:red",
+                 label=r"guideline $0.35\,\mathrm{Ra}^{0.15}$ (Shishkina et al. 2010)")
+    axes[1].set_ylim(0, 24)
+    axes[1].set_ylabel(r"$\delta/\Delta z$,  $\delta=H/(2\,\mathrm{Nu}_{m,\max})$")
+    axes[1].set_title(r"(b) cells across the thinnest boundary layer", fontsize=12)
+    axes[0].legend(loc="lower right", fontsize=9)
+    axes[1].legend(loc="upper right", fontsize=9)
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
 def fig_physics(d, path):
     T = d["test"]
     groups = [("Q_c_C1", r"$(b,\,q)\to Q_c$"), ("Q_c_C4", r"$(b,\,s)\to Q_c$"),
@@ -269,6 +322,7 @@ def draw(d, out):
     fig_stencils(d, out / "presentation_stencils.png")
     fig_whitening(d, out / "presentation_whitening.png")
     fig_physics(d, out / "presentation_physics_given.png")
+    fig_resolution(d, out / "presentation_resolution.png")
 
 
 def main(argv):

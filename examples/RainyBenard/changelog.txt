@@ -5,6 +5,21 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-02  Presentation figure presentation_resolution.png: resolution of the DNS against Ra
+--------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-02): one plot showing that the v2 DNS resolves the relevant scales.
+- simulations_v2/diagnostics/presentation_figures.py: new figure 4, presentation_resolution.png, drawn from the stored
+  outputs of diagnostics/check_v2_runs.py (tmp/v2_checks, v2_checks_test, v2_checks_test2: summary.json; nothing
+  recomputed) [DNS only]. (a) max(dz, dy)/(pi eta_K) = 0.11 (Ra 1e6) to 0.60 (Ra 1e8), test runs 0.26 and 0.67,
+  against Groetzbach's <= 1 (as stated by Wagner, Shishkina & Wagner 2014, sec. 2.3). (b) cells across
+  delta = H/(2 Nu_m,max): 21.6 to 6.9, test runs 12.3 and 6.3, against the guideline 0.35 Ra^0.15 = 2.8 - 5.9
+  (Shishkina et al. 2010, eq. 44, fitted at Pr ~ 0.7). The dropped Ra 2e8 run is marked (0.75; 5.5 against 6.2).
+  Definitions in the docstring; not checked: a local (cell-by-cell) Kolmogorov length, and the boundary layers of b
+  and q separately. presentation_data.json gains "resolution"; the other three figures came out byte-identical;
+  previous render moved to tmp/v038/presentation_third_render/; log tmp/v038/presentation_figures_4.log.
+- simulations_v2/"Presentation 03_12_2026"/: A04b_presentation_resolution.png added (copy); README.txt updated.
+
+
 2026-12-02  Presentation figures changed at the user's request: real-eigenvalue panel; Qd_kappa.png simplified
 --------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-02): replace the schematic two-eigenvalue bowls of presentation_whitening.png by a panel
