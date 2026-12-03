@@ -5,6 +5,37 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-03  DNS-vs-CNN figures redrawn for the presentation: Q_d by (b, log10 Ra, Pr) -> Q_d, names, five-panel snapshots
+-------------------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-03): every figure of simulations_v2/v034/dns_vs_cnn/ again with corrected labels, names
+  '(inputs) -> target' and no version numbers; Q_d only with v038 Q_d_RaPr, (b, log10 Ra, Pr) -> Q_d (it predicts Q_d
+  itself and so has to learn kappa, unlike v034 Q_d_b, which predicts Lap b and is multiplied by kappa); test runs
+  only; snapshots as two whole-domain strips (DNS with the zoom window outlined, prediction) and three zoom panels
+  (DNS, prediction, prediction minus DNS) with colour bars; Q_c mean profiles with Q_c_C2 and Q_c_C4 only; the other
+  Q_c figures keep the four Q_c networks; Q_c snapshots with Q_c_C4 (user, 2026-12-03: "yes to all").
+- New simulations_v2/diagnostics/presentation_dns_vs_cnn.py: copy of diagnostics/v034_dns_vs_cnn.py (md5 c18e72bc...)
+  with the same analyses, frames, binning and evaluation-frame check; changed: cnn_stats (parameter channel Pr),
+  summary_text (header), the figure titles and labels (name_tex), plot_snapshots (five panels, window_segments for
+  the outline across the periodic edge), plot_profiles (PROFILE_CONFIGS), main (mode qd | qc). The two modes run in
+  separate processes because "v038 stencil CNN.py" modifies the v034 training module in place (CONFIGS, load_run):
+  qd loads through "v038 evaluate.py", qc through "v034 evaluate.py". Output simulations_v2/figures/presentation_dns_vs_cnn/.
+- New tests/test_presentation_dns_vs_cnn.py (names; zoom window as y-intervals incl. wrap-around, exact cover of the
+  window's columns; five-panel figure: titles, two colour bars, no configuration or version names): passes
+  (tmp/presentation_dns_vs_cnn/test_1.log). Layout check of the snapshot figure on the real grid (128 x 2048, ly = 16)
+  with the real titles, window at columns 0, 1024 and 2047 (both wrap-arounds): no drawn text clipped or overlapping
+  (tmp/presentation_dns_vs_cnn/layout_check.py, both modes).
+- Runs: qd 3.6 min (tmp/presentation_dns_vs_cnn/run_qd.log, EXIT 0), qc 15.8 min (run_qc.log, EXIT 0). Checks: the
+  relative RMS error e = sqrt(sum_c (Q^ - Q)^2 / sum_c Q^2) over the evaluation's frames equals per_run_errors.csv to
+  4.3e-16 (Q_d_RaPr, v038/evaluation) and 3.7e-16 (Q_c, v034/evaluation); the Q_c table (rel all, rel eval, csv,
+  mean ratio, ts rel; 24 rows) is identical to v034/dns_vs_cnn/summary.txt. Q_d_RaPr over every frame [model vs DNS]:
+  e = 0.017-0.021 (Ra 8.7e6) and 0.170-0.196 (Ra 1.5e8) over the seeds; mean_t <Q^_d>(t) / mean_t <Q_d>(t) =
+  0.991-1.005 and 1.096-1.219.
+- Independent review (subagent, code in its prompt): one finding, not applicable here (a target Q_d_over_kappa would be
+  labelled Q_d; no such network is used in this script).
+- simulations_v2/"Presentation 03_12_2026"/: dns_vs_cnn/ (copies of the 17 figures and 2 GIFs); C06a, C06b, C06c
+  replaced by the redrawn versions (earlier copies in tmp/v038/presentation_folder_old/); README.txt updated.
+
+
 2026-12-02  presentation_compare_inputs.png: column order b, (b, log10 Ra), (b, log10 Ra, Pr) (user's request)
 --------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-02): columns of C05c in the order b -> Q_d, (b, log10 Ra) -> Q_d, (b, log10 Ra, Pr) -> Q_d.
