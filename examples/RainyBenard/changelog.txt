@@ -5,6 +5,25 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-03  Presentation figure presentation_template_removal.png: C08 redrawn, test runs, raw vs whitened (user's request)
+---------------------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-03): C08 (v034/xai/Qd_ablation_errors.png) with names instead of version numbers, only
+  (b, log10 Ra) -> Q_d with raw (v033 Q_d_a) and whitened (v034 Q_d_a) input, and only the two test runs.
+- simulations_v2/diagnostics/presentation_figures.py: new figure 13, presentation_template_removal.png [model vs DNS], from
+  v034/xai/xai_qd.npz (no recomputation): e_-k = sqrt(sum_c (Psi(x - a_k u_k) - Psi_DNS)^2 / sum_c Psi_DNS^2),
+  a_k = u_k.(x - xbar), Psi = dz^2 Q^_d / kappa, Psi_DNS = dz^2 Lap_h b (definition: docstring of
+  diagnostics/xai_attribution.py), against the removed template k; mean over seeds 42-44 with a min-max band, the
+  exact operator as reference, e = 1 line; every symbol defined in the title. Template labels from the stored
+  template_order (checked). Previewed locally from the same numbers. The other twelve figures came out byte-identical;
+  presentation_data.json gains "template_removal". Previous render moved to tmp/v038/presentation_twelfth_render/;
+  log tmp/v038/presentation_figures_15.log (EXIT 0).
+- Independent review (subagent; the prompt showed the savefig, legend and suptitle calls only as comments): its three
+  findings refer to those elided lines and to module-level names, all present in the script; labels and data pairing
+  found consistent. The exact operator is deterministic, so it has no seed band.
+- simulations_v2/"Presentation 03_12_2026"/: C08_presentation_template_removal.png replaces C08_v034_Qd_ablation_errors.png
+  (earlier copy in tmp/v038/presentation_folder_old/); README.txt updated.
+
+
 2026-12-03  DNS-vs-CNN figures redrawn for the presentation: Q_d by (b, log10 Ra, Pr) -> Q_d, names, five-panel snapshots
 -------------------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-03): every figure of simulations_v2/v034/dns_vs_cnn/ again with corrected labels, names

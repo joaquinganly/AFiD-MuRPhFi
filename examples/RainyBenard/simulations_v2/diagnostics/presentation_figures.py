@@ -77,6 +77,10 @@ supervisor meeting, redrawn from stored results only (nothing is recomputed).
     v038/evaluation/per_run_errors.csv. Row 1: e as above; row 2: kappa^ = sum Q^_d psi / sum psi^2,
     psi = Lap b [DNS], per seed, against kappa = (Ra Pr)^(-1/2) (the data of v038/evaluation/Qd_kappa.png, one
     column per network).
+ 13. presentation_template_removal.png - at the user's request (2026-12-03), C08 for the presentation: the template
+    removal errors e_-k (diagnostics/xai_attribution.py) of (b, log10 Ra) -> Q_d with raw (v033 Q_d_a) and whitened
+    (v034 Q_d_a) input, mean over the seeds with a min-max band, and of the exact operator, on the two test runs only
+    (from v034/xai/xai_qd.npz).
 Usage : python diagnostics/presentation_figures.py           (draws into simulations_v2/figures/presentation/)
         python diagnostics/presentation_figures.py --dump    (prints the plotted numbers as JSON; draws nothing)
 """
@@ -120,6 +124,11 @@ COMPARE_QD = (("v033", "Q_d_a", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$"),
               ("v034", "Q_d_a", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$ (whitened)"))
 COMPARE_INPUTS = (("Q_d_noRa", r"$b\to Q_d$"), ("Q_d_a", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$"),
                   ("Q_d_RaPr", r"$(b,\,\log_{10}\mathrm{Ra},\,\mathrm{Pr})\to Q_d$"))
+TEMPLATE_TEX = {"u00": r"$\bar b$", "u10": r"$\partial_z$", "u01": r"$\partial_y$", "u20": r"$\partial_z^2$",
+                "u11": r"$\partial_z\partial_y$", "u02": r"$\partial_y^2$", "u21": r"$\partial_z^2\partial_y$",
+                "u12": r"$\partial_z\partial_y^2$", "u22": r"$\partial_z^2\partial_y^2$"}
+REMOVAL_MODELS = (("v033", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$", "tab:blue"),
+                  ("v034", r"$(b,\,\log_{10}\mathrm{Ra})\to Q_d$ (whitened)", "tab:red"))
 
 
 # ============================================================
@@ -284,6 +293,28 @@ def jacobian_centre(z, rows, version, config):
     return out
 
 
+def template_removal(z, rows):
+    """Template-removal errors e_-k (definition: docstring of diagnostics/xai_attribution.py) of Q_d_a with raw
+    (v033) and whitened (v034) input, every seed, and of the exact operator, on the test runs, from
+    v034/xai/xai_qd.npz: {"templates": ["u00", ...], "runs": {run: {"ra", "exact": [e_0, e_-1 .. e_-9],
+    version: [[e_0, e_-1 .. e_-9] per seed]}}}."""
+    order = []
+    for t in z["template_order"]:
+        a, b = (int(c) for c in str(t).strip("[]").split())
+        order.append(f"u{a}{b}")
+    if len(order) != 9 or sorted(order) != sorted(TEMPLATE_TEX):
+        raise ValueError(f"unexpected template order {order}")
+    out = {"templates": order, "runs": {}}
+    for r in TEST_RUNS:
+        def errs(tag):
+            return [float(z[f"{tag}__{r}__e0"])] + [float(v) for v in np.asarray(z[f"{tag}__{r}__e_abl"])]
+        d = {"ra": run_ra(rows, r), "exact": errs("exact__Q_d_a__0")}
+        for v, _, _ in REMOVAL_MODELS:
+            d[v] = [errs(f"{v}__Q_d_a__{s}") for s in SEEDS]
+        out["runs"][r] = d
+    return out
+
+
 def collect():
     e33 = read_errors(SIM / "v033" / "evaluation" / "per_run_errors.csv")
     e34 = read_errors(SIM / "v034" / "evaluation" / "per_run_errors.csv")
@@ -305,6 +336,8 @@ def collect():
     qc, qd = errors_by_run(e33, QC_PANELS), errors_by_run(e33, QD_PANELS)
     cmp_in = {c: {"e": column_by_run(e38, c, "rel_rmse"), "kappa": column_by_run(e38, c, "kappa_hat")}
               for c, _ in COMPARE_INPUTS}
+    with np.load(SIM / "v034" / "xai" / "xai_qd.npz") as z:
+        removal = template_removal(z, e34)
     return {
         "stencils": {"qd_raw": jd_raw.tolist(), "qd_whitened": jd_wh.tolist(),
                      "qc_q": jc_q.tolist(), "qc_s": jc_s.tolist()},
@@ -321,6 +354,7 @@ def collect():
         "whitening_scheme": whitening_scheme(),
         "compare_qd": cmp_qd,
         "compare_inputs": cmp_in,
+        "template_removal": removal,
     }
 
 
@@ -635,6 +669,50 @@ def fig_compare(cols, rows, path, suptitle=None):
     plt.close(fig)
 
 
+def removal_ra_tex(ra):
+    e = int(np.floor(np.log10(ra)))
+    m = ra / 10.0 ** e
+    return f"10^{{{e}}}" if abs(m - 1.0) < 1e-9 else f"{m:g}\\times10^{{{e}}}"
+
+
+def fig_template_removal(d, path):
+    """Test runs side by side: e_-k against the removed template k for (b, log10 Ra) -> Q_d with raw and with
+    whitened input (mean over the seeds; band: min to max) and for the exact operator (from v034/xai/xai_qd.npz)."""
+    tr = d["template_removal"]
+    runs = list(tr["runs"])
+    x = np.arange(10)
+    ticks = [r"$\emptyset$"] + [TEMPLATE_TEX[t] for t in tr["templates"]]
+    fig, axes = plt.subplots(1, len(runs), figsize=(7.2 * len(runs), 6.0), sharey=True, layout="constrained",
+                             squeeze=False)
+    for ax, r in zip(axes[0], runs):
+        R = tr["runs"][r]
+        for v, lab, col in REMOVAL_MODELS:
+            E = np.array(R[v])
+            ax.fill_between(x, E.min(0), E.max(0), color=col, alpha=0.2, lw=0)
+            ax.plot(x, E.mean(0), color=col, marker="o", ms=5, lw=1.6,
+                    label=lab + f": mean over the {len(E)} seeds (band: min to max)")
+        ax.plot(x, R["exact"], color="k", ls="--", lw=2.0, marker="D", ms=5,
+                label=r"exact operator: $\Psi=\Delta z^2\nabla_h^2 b$")
+        ax.axhline(1.0, color="0.5", ls=":", lw=1.2, label=r"$e=1$: prediction $\Psi=0$")
+        ax.set_yscale("log")
+        ax.set_xticks(x, ticks, fontsize=12)
+        ax.set_xlabel(r"template $\mathbf{u}_k$ removed from the input patch", fontsize=11)
+        ax.set_title(rf"$\mathrm{{Ra}}={removal_ra_tex(R['ra'])}$ (test run"
+                     + (", outside the training range)" if R["ra"] > 1e8 else ")"), fontsize=12)
+        ax.grid(True, which="major", ls=":", alpha=0.5)
+    axes[0][0].set_ylabel(r"$e_{-k}$", fontsize=13)
+    h, lab = axes[0][0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="outside lower center", ncol=2, fontsize=10)
+    fig.suptitle(r"$e_{-k}=\sqrt{\frac{\sum_c\left(\Psi(\mathbf{x}-a_k\mathbf{u}_k)-\Psi_{\mathrm{DNS}}\right)^2}"
+                 r"{\sum_c\Psi_{\mathrm{DNS}}^2}},\quad a_k=\mathbf{u}_k\cdot(\mathbf{x}-\bar{\mathbf{x}})$" + "\n"
+                 r"$\Psi=\Delta z^2\,\hat Q_d/\kappa$ (network), $\Psi_{\mathrm{DNS}}=\Delta z^2\,\nabla_h^2 b$ "
+                 r"($\nabla_h^2$: the DNS's discrete Laplacian); $\mathbf{x}$: $3\times3$ patch of $b$ around cell $c$, "
+                 r"$\bar{\mathbf{x}}$: mean patch" + "\n"
+                 r"$c$: interior cells of 8 frames ($t$ = 811 to 1000); $\emptyset$: nothing removed", fontsize=11)
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
 def draw(d, out):
     out.mkdir(parents=True, exist_ok=True)
     fig_stencils(d, out / "presentation_stencils.png")
@@ -656,6 +734,7 @@ def draw(d, out):
     fig_compare([(t, d["compare_inputs"][c]) for c, t in COMPARE_INPUTS], (E_ROW, K_ROW),
                 out / "presentation_compare_inputs.png",
                 r"all three: whitened $3\times3$ patch of $b$;  $\psi=\nabla^2 b$ from the DNS")
+    fig_template_removal(d, out / "presentation_template_removal.png")
 
 
 def main(argv):
