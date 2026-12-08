@@ -5,6 +5,32 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-08  v039 training results: Q_c from (b, q) with whitened 3x3 patches, 9 trainings (no evaluation yet)
+----------------------------------------------------------------------------------------------------------
+- All 9 trainings of tmp/v039/queue.sh finished, EXIT 0 (three docker parts, 09:20-18:08 UTC; logs
+  tmp/v039/<config>_<seed>.log, tmp/v039/status.log, queue_part{A,B,C}.log). 30 s per epoch, about 2 min of loading
+  and whitening; 37-58 min per training. Outputs simulations_v2/v039/<config>/ (summary.txt, summary.json,
+  seed_<s>/model.keras, history, loss plots).
+- Whitening fitted per channel on the normalised 3x3 patches [from DNS]: lambda_1 / lambda_9 = 2.1e10 (b), 7.2e10 (q).
+- Best validation loss = mean over the 8 training runs of <(Q^_c - Q_c)^2> / <Q_c^2> on the validation frames
+  811-1000 [model vs DNS]; seeds 42 / 43 / 44, mean; v034 Q_c_C3 (b, q -> Q_c, neither whitened, same 6945 trainable
+  parameters) for comparison:
+      Q_c_C3  (raw b, raw q)       0.4250 / 0.4331 / 0.4335   mean 0.4305
+      Q_c_wq  (raw b, whitened q)  0.0868 / 0.0912 / 0.0839   mean 0.0873   (4.9x lower)
+      Q_c_wb  (whitened b, raw q)  0.0761 / 0.0794 / 0.0745   mean 0.0767   (5.6x lower)
+      Q_c_wbq (both whitened)      0.0619 / 0.0590 / 0.0587   mean 0.0599   (7.2x lower)
+  The seed ranges do not overlap. Epochs run (best epoch): wbq 100 (88), 117 (105), 106 (94); wb 116 (104), 73 (61),
+  104 (92); wq 114 (102), 105 (93), 109 (97); Q_c_C3 67 (55), 75 (36), 70 (58). Training loss at the best epoch:
+  0.034-0.038 (wbq), 0.049-0.057 (wb), 0.059-0.062 (wq), 0.43-0.46 (Q_c_C3, about equal to its validation loss).
+- Not yet done: evaluation on the test runs (Ra 8.7e6, 1.5e8) for the 2 x 2 comparison; waits for the user's go.
+- Independent review of the v039 code (subagent, code in its prompt): no bug; five residual remarks checked against
+  v034 and set aside (wall rows not in the fit: inherited from v034, the function class is unchanged since W_k is
+  invertible; no relative eigenvalue threshold: the float64 layer is the remedy, as in v034; npz without config.json:
+  v034 refuses it; select_config reads only inputs and target; the fit uses the z-scored fields, as the network does).
+- tmp/v039 was root-owned after the first docker call (CLAUDE.md's chown --reference=<parent> takes the owner of
+  tmp/, which is root); fixed with chown --reference=/workspace, which queue.sh uses.
+
+
 2026-12-08  v039: Q_c from (b, q) with the 3x3 patch of b, of q, or of both whitened separately; training queue
 ------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-08): three networks with target Q_c and inputs (b, q): both patches whitened, each with
