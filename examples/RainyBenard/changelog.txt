@@ -5,6 +5,33 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-08  v039: Q_c from (b, q) with the 3x3 patch of b, of q, or of both whitened separately; training queue
+------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-08): three networks with target Q_c and inputs (b, q): both patches whitened, each with
+  its own transform ("I meant to do the whitening separately"); only b whitened; only q whitened. Pi studies paused
+  ("let's stall the Pi-studies for a bit"). Real runs started without pilots (user: "go ahead and start the real
+  runs, don't mind the pilots for now"). With v034 Q_c_C3 (neither whitened) the three form a 2 x 2 design:
+  whitening of b x whitening of q.
+- New simulations_v2/"v039 stencil CNN.py": imports "v034 stencil CNN.py" (as v038 does) and replaces select_config,
+  fit_whitening, load_whitening, whitening_weights and write_or_check_config_files; everything else is v034's code.
+  Fixed float64 first layer, 9 outputs per input channel k: x~_k = W_k (x_k - xbar_k), W_k = Lambda_k^(-1/2) V_k^T
+  from the covariance of the channel's 9 normalised patch values (the cells of v034's fit_whitening: WHITEN_CELLS =
+  250,000 interior cells per training run, seed 42, so the b transform equals v034's); W_k = I, xbar_k = 0 for a raw
+  channel (as v035's PATCH_CHANNELS); then a 1x1 convolution. Same function class and receptive field as Q_c_C3's
+  3x3 convolution (each W_k is invertible), and the same 6945 trainable parameters (decorrelated inputs: LeCun,
+  Bottou, Orr & Mueller 1998, sec. 4.3). normalization_constants.npz: whiten_W (2, 9, 9), whiten_xbar (2, 9),
+  whiten_eigenvalues (9 per whitened channel), whitened_channels; config.json names the whitened channels.
+- New tests/test_v039.py (54 checks: settings as v034; W S W^T = I and the mean for each whitened channel, identity
+  for a raw one; b transform identical to v034's fit_whitening; first-layer outputs at an interior cell and both wall
+  rows; 6945 trainable parameters; receptive field 3 x 3 for b and q; main() end to end, incl. reuse of the stored
+  whitening by the second seed, refusal of another configuration's whitening and of overwriting a seed): passes
+  (tmp/v039/test_v039.log, EXIT 0). .gitignore: whitelist line for the script.
+- Training queue tmp/v039/queue.sh: seed 42 of Q_c_wbq, Q_c_wb, Q_c_wq, then seed 43, then seed 44; one training per
+  call; logs tmp/v039/<config>_<seed>.log, progress tmp/v039/status.log; resumable (skips steps whose log ends with
+  EXIT 0, stops at a log without EXIT line or on tmp/v039/STOP). Estimate (not measured for v039): 35-75 min per
+  training (25-31 s per epoch measured for v034 Q_c_C3, v035 and v038 on this GPU; 50-150 epochs), 6-11 h in all.
+
+
 2026-12-03  Presentation figure presentation_template_removal.png: C08 redrawn, test runs, raw vs whitened (user's request)
 ---------------------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-03): C08 (v034/xai/Qd_ablation_errors.png) with names instead of version numbers, only
