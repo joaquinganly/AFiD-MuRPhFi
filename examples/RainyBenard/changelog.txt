@@ -5,6 +5,26 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  diagnostics/qc_stencil_kink.py: stencils and kink of (b, s) -> Q_c, raw (v034 C4) vs whitened (v039 Q_c_wbs)
+--------------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-09): look at the stencils of (b*, s*) -> Q_c, to see whether it still spreads its slope in
+  s over the 3x3 patch (as C4: stored medians of J_s 0.3-3.7 on every entry, sums 15.5-19.5; v034/xai/qc_jacobian.npz)
+  or learns the kink of (gamma/tau) max(s, 0). The xai_figures.py qc_jacobian part cannot load v039 models (it imports
+  the v034 training script as v034_train; v039 modifies it as v034, and both register v034>StencilPad), so a new,
+  self-contained script with the same cells and definitions.
+- New simulations_v2/diagnostics/qc_stencil_kink.py [model; model vs DNS]: cells as xai_figures.py qc_jacobian (8
+  validation-block frames of the 8 training runs; interior rows 0, 1 mod 3; columns 0 mod 3). (1) J_ch,pq =
+  d Q^_c(i,j) / d x_ch(i+p, j+q) in raw units, automatic differentiation on 3x3 patches, median over the condensing
+  cells (DNS Q_c > 0), per model and seed; exact: gamma/tau at the centre of s, 0 elsewhere; check of the C4 medians
+  against the stored file. (2) Kink: centre s in 40 bins on [-s_w, s_w], s_w = 99th percentile of s on condensing
+  cells; bin means of DNS Q_c, exact (gamma/tau) max(s, 0), Q^_c, the centre slope and the patch-sum slope. Output
+  v039/qc_stencil_kink/ (summary.txt, stencil_kink.npz, Qc_stencil_kink.png); refuses to overwrite.
+- New tests/test_qc_stencil_kink.py (11 checks: cells; patch layout incl. periodic y; gradient of a linear whitened
+  model = W_k^T u_k to 5.2e-8; patch-model prediction = full model's, also for a ReLU network; bin means; main() end
+  to end with an independent recomputation of the exact and DNS bin means): passes
+  (tmp/v039/test_qc_stencil_kink.log, EXIT 0).
+
+
 2026-12-09  v039 Q_c_wbs: (b*, s*) -> Q_c (s = q - q_s; * = whitened), seed 42; evaluation per set of field channels
 ------------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-09): before the whitened Q network (b*, s*, log10 Ra) -> Q (v035, two seeds, next), train
