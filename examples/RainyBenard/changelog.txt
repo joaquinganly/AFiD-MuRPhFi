@@ -5,6 +5,16 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  Figure v039/evaluation_Q_c_wbs/Qc_wbs_errors.png: e per run of (b, q - q_s) -> Q_c, raw vs whitened (user's request)
+-----------------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-09): a plot of e for the last training, (b*, s*) -> Q_c. Drawn as figure C01b (fig_errors of
+  diagnostics/presentation_figures.py) next to the raw-input baseline: panel 1 v034 Q_c_C4 (seeds 42-44), panel 2 v039
+  Q_c_wbs (seed 42); e = sqrt(sum_i (Q^_c,i - Q_c,i)^2 / sum_i Q_c,i^2) per run and seed [model vs DNS] against
+  log10 Ra, training block, validation block, test runs; dotted e = 1. From the stored v034/evaluation and
+  v039/evaluation_Q_c_wbs per_run_errors.csv only (nothing recomputed), by the one-off script
+  tmp/v039/plot_wbs_errors.py (refuses to overwrite). Layout check: no text outside the canvas or overlapping.
+
+
 2026-12-09  v039 Q_c_wbs results: whitening s slows training, keeps the test error at low Ra, doubles it at high Ra; stencil
 --------------------------------------------------------------------------------------------------------------------------
 - Training of Q_c_wbs seed 42 (tmp/v039/Q_c_wbs_42.log, EXIT 0): 150 epochs (the limit), best epoch 150, so still
