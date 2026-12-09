@@ -5,6 +5,16 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  Figure v039/evaluation/Qc_whitening_errors_v033.png: the 4-panel figure with v033 Q_c_C3 as panel 1 (user's request)
+--------------------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-09): Qc_whitening_errors.png exactly as it is, but with the raw (b, q) -> Q_c panel from
+  v033 (the model of figure C01b, shown in the presentation) instead of v034; for Q_c the two differ only in the
+  learning-rate schedule (entry "v039 evaluation" above). Same function (fig_errors), titles and panels 2-4
+  (v039/evaluation/per_run_errors.csv); panel 1 from v033/evaluation/per_run_errors.csv (Q_c_C3, seeds 42-44). Stored
+  errors only, by the one-off script tmp/v039/plot_whitening_errors_v033.py (refuses to overwrite); the original
+  figure is kept. Layout check: no text outside the canvas or overlapping.
+
+
 2026-12-09  Figure v039/evaluation_Q_c_wbs/Qc_wbs_errors.png: e per run of (b, q - q_s) -> Q_c, raw vs whitened (user's request)
 -----------------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-09): a plot of e for the last training, (b*, s*) -> Q_c. Drawn as figure C01b (fig_errors of
