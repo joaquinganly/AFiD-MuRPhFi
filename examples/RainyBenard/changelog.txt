@@ -5,6 +5,17 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  Figure s_histogram.png: number of cells in the 40 s-bins of the kink panels (user's request)
+--------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-09), out of curiosity: the bins of the kink panels as a histogram (counts against s).
+  v039/qc_stencil_kink_Q_c_C4_Q_c_wbs_Q_c_C3/s_histogram.png, from the stored stencil_kink.npz (edges, counts), by the
+  one-off script tmp/v039/plot_s_histogram.py (refuses to overwrite) [DNS only]. s_w = 1.02e-2 (99th percentile of s
+  over the 92 819 condensing cells; bins symmetric about s = 0, width 5.1e-4). Of the 3 666 432 sampled cells, 335 926
+  (9.2 %) lie in the bins: 91 890 condensing (99.0 % of them; 55 180 in the first bin 0 < s < 5.1e-4) and 244 036 dry
+  with -s_w <= s <= 0; the other 3 330 506 are outside, nearly all dry with s < -s_w (and 929 condensing with s > s_w).
+  So the dry side of the kink panels shows only the near-saturated dry cells.
+
+
 2026-12-09  Stencil/kink figure with (b, q): slope panel y limits -5 to 35 (user's request, replaces -5 to 25)
 --------------------------------------------------------------------------------------------------------
 - Same figure and data; tmp/v039/plot_stencil_kink_clean_bq.py changed; the -5..25 render moved to
