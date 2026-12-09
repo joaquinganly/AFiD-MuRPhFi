@@ -5,6 +5,17 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  Stencil/kink figure with (b, q): derivative notation only on the slope panel's y label (user's request)
+-------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-09): remove the partial-derivative notation from every label and legend of
+  v039/qc_stencil_kink_Q_c_C4_Q_c_wbs_Q_c_C3/Qc_stencil_kink_clean.png except the y label of the slope panel (row 2,
+  panel 2). Stencil y labels are now the model names only (exact (gamma/tau) max(s, 0), (b, s) -> Q_c,
+  (b*, s*) -> Q_c, (b, q) -> Q_c); slope legends "<model>: centre" and "<model>: patch sum". Same data;
+  tmp/v039/plot_stencil_kink_clean_bq.py changed; the previous render moved to
+  tmp/v039/old_renders/Qc_stencil_kink_clean_bq_first.png. Checked: the only text with a derivative is that y label;
+  no text outside the canvas or overlapping.
+
+
 2026-12-09  Stencil/kink figure with a (b, q) -> Q_c example; qc_stencil_kink.py takes the models on the command line
 -----------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-09): add to the clean stencil/kink figure a model that shows what "wrong" looks like, e.g.
