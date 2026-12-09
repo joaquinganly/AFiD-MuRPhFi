@@ -5,6 +5,26 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  v039 Q_c_wbqz results: adding z to (b*, q*) changes e little; still 5-7 times above (b, q - q_s) -> Q_c
+------------------------------------------------------------------------------------------------------------------
+- Training of Q_c_wbqz seed 42 (09:48-10:51 UTC, tmp/v039/Q_c_wbqz_42.log, EXIT 0): 119 epochs, best 107, best
+  validation loss 0.0561 (Q_c_wbq seed 42: 0.0619, seeds 42-44: 0.0587-0.0619). Whitening identical to Q_c_wbq's
+  (eigenvalue ratios 2.055e10 for b, 7.220e10 for q). Evaluation: python "v039 evaluate.py" Q_c_wbqz
+  (tmp/v039/evaluate_wbqz.log, EXIT 0), output v039/evaluation_Q_c_wbqz/; validation loss recomputed = Keras history
+  to 4.4e-8.
+- e = sqrt(sum_i (Q^_c,i - Q_c,i)^2 / sum_i Q_c,i^2) [model vs DNS], seed 42 of every model (validation blocks of
+  the 8 training runs: range; test runs Ra 8.7e6 / 1.5e8):
+      v034 Q_c_C3  (b, q)         val 0.573-0.760   test 0.632 / 0.753
+      v034 Q_c_C1  (b, q, z)      val 0.444-0.686   test 0.508 / 0.643
+      v039 Q_c_wbq (b*, q*)       val 0.079-0.438   test 0.160 / 0.416   (seeds 42-44: 0.151-0.160 / 0.413-0.423)
+      v039 Q_c_wbqz (b*, q*, z)   val 0.068-0.427   test 0.148 / 0.406
+      v034 Q_c_C2  (b, s, z)      val 0.010-0.091   test 0.029 / 0.111
+      v034 Q_c_C4  (b, s)         val 0.011-0.064   test 0.021 / 0.074      (s = q - q_s)
+  Adding z lowers e by 0.01 on each test run, about the seed scatter of Q_c_wbq; the gap to Q_c_C4 stays a factor
+  7.0 (Ra 8.7e6) and 5.5 (Ra 1.5e8). The hypothesis that the missing z explains the gap is not supported by this
+  run (one seed). Whitening (b, q, z) lowers e from Q_c_C1's 0.508 / 0.643 to 0.148 / 0.406.
+
+
 2026-12-09  v039 Q_c_wbqz: (b*, q*, z) -> Q_c (* = whitened; z as centre value), seed 42 only
 ---------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-09), after the v039 evaluation showed the whitened (b, q) networks 5-6 times worse on the
