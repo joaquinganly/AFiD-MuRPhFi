@@ -5,6 +5,13 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  Stencil/kink figure with (b, q): slope panel y limits -5 to 35 (user's request, replaces -5 to 25)
+--------------------------------------------------------------------------------------------------------
+- Same figure and data; tmp/v039/plot_stencil_kink_clean_bq.py changed; the -5..25 render moved to
+  tmp/v039/old_renders/Qc_stencil_kink_clean_bq_third.png. Off the axis: 17 of the 40 bins of the (b*, s*) centre slope
+  (as with -5..25; its range is -80.5 to +53.7); every other line inside. Layout check: no text outside the canvas or overlapping.
+
+
 2026-12-09  Stencil/kink figure with (b, q): slope panel y limits -5 to 25 (user's request)
 ------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-09): y limits -5 and 25 on the slope panel (row 2, panel 2) of
