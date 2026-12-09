@@ -5,6 +5,14 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  Qc_whitening_errors_v033.png redrawn with the asterisk notation (user's request)
+-----------------------------------------------------------------------------------------
+- Asked by the user (2026-12-09): panel titles (b, q) -> Q_c, (b, q*) -> Q_c, (b*, q) -> Q_c, (b*, q*) -> Q_c instead
+  of "(b, q) -> Q_c, x whitened"; x* = whitened 3x3 patch of x, stated in a one-line suptitle. Same data and function;
+  tmp/v039/plot_whitening_errors_v033.py changed accordingly. The previous render moved to
+  tmp/v039/old_renders/Qc_whitening_errors_v033_first.png. Layout check: no text outside the canvas or overlapping.
+
+
 2026-12-09  Figure v039/evaluation/Qc_whitening_errors_v033.png: the 4-panel figure with v033 Q_c_C3 as panel 1 (user's request)
 --------------------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-09): Qc_whitening_errors.png exactly as it is, but with the raw (b, q) -> Q_c panel from
