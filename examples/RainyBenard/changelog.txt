@@ -5,6 +5,15 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  Stencil/kink figure with (b, q): slope panel y limits -5 to 25 (user's request)
+------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-09): y limits -5 and 25 on the slope panel (row 2, panel 2) of
+  v039/qc_stencil_kink_Q_c_C4_Q_c_wbs_Q_c_C3/Qc_stencil_kink_clean.png. Same data; tmp/v039/plot_stencil_kink_clean_bq.py
+  changed; previous render moved to tmp/v039/old_renders/Qc_stencil_kink_clean_bq_second.png. Off the axis: 17 of the
+  40 bins of the (b*, s*) centre slope (its range is -80.5 to +53.7); every other line lies inside. Layout check: no
+  text outside the canvas or overlapping.
+
+
 2026-12-09  Stencil/kink figure with (b, q): derivative notation only on the slope panel's y label (user's request)
 -------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-09): remove the partial-derivative notation from every label and legend of
