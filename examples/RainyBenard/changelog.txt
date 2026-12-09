@@ -5,6 +5,35 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  v039 evaluation: (b, q) -> Q_c with whitened patches vs v034 Q_c_C3, per run; figure as C01b
+---------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-09): a figure like C01b (presentation_qc_errors.png): one row of 4 panels, e of every
+  seed per run, as a single new figure (the other presentation figures not re-rendered); the best seed of each case.
+  Baseline v034 Q_c_C3 (user's choice after the comparison: for Q_c, v033 and v034 differ only in the learning-rate
+  schedule; v033 lets ReduceLROnPlateau and EarlyStopping act from epoch 1, v034 from epoch 51; same data,
+  architecture, loss, optimiser, seeds; best validation loss v033 0.439-0.453, v034 0.425-0.433).
+- New simulations_v2/"v039 evaluate.py" (pattern of "v038 evaluate.py", without kappa): e = sqrt(sum_i (Q^_c,i -
+  Q_c,i)^2 / sum_i Q_c,i^2), i = grid cell, per model, seed, run and set (training and validation blocks of the 8
+  training runs; test runs: both blocks), as v034 evaluate.py; best seed = lowest validation loss of training (the test
+  runs play no part); output v039/evaluation/: per_run_errors.csv, summary.txt, Qc_whitening_errors.png (drawn by
+  fig_errors of diagnostics/presentation_figures.py, the function that drew C01b; panels: raw, q whitened, b whitened,
+  b and q whitened). New tests/test_v039_evaluate.py (13 checks) passes (tmp/v039/test_v039_evaluate.log, EXIT 0).
+  Run: 8.3 min (tmp/v039/evaluate.log, EXIT 0). .gitignore: whitelist line.
+- Checks: v034 Q_c_C3 recomputed equals v034/evaluation/per_run_errors.csv (largest relative difference 0 over 54
+  rows); validation loss (1/8) sum_r e_r^2 recomputed vs the Keras history at the best epoch: relative difference
+  <= 2.5e-7 for all 12 models. Layout check (tmp/v039/layout_check_2.py, ticks inside the axis limits): no text outside
+  the canvas, no overlapping text; title width <= 0.72 of the panel width.
+- Results [model vs DNS], e on the test runs, mean over the seeds [min, max]:
+      Ra 8.7e6:  Q_c_C3 0.606 [0.588, 0.632]  Q_c_wq 0.203 [0.200, 0.208]  Q_c_wb 0.181 [0.177, 0.187]  Q_c_wbq 0.154 [0.151, 0.160]
+      Ra 1.5e8:  Q_c_C3 0.722 [0.700, 0.753]  Q_c_wq 0.481 [0.476, 0.486]  Q_c_wb 0.445 [0.443, 0.448]  Q_c_wbq 0.417 [0.413, 0.423]
+  Best seed (validation loss) and its test e (Ra 8.7e6 / 1.5e8): Q_c_C3 42: 0.632 / 0.753; Q_c_wq 44: 0.200 / 0.476;
+  Q_c_wb 44: 0.178 / 0.448; Q_c_wbq 44: 0.151 / 0.423. The whitened networks' e rises with Ra (validation blocks:
+  0.07-0.09 at Ra 1e6, 0.43-0.49 at Ra 1e8); the baseline's is 0.55-0.86 on every run and set.
+- Independent review (subagent, code in its prompt): no bug; its three remarks do not apply (v034_check is called,
+  as an argument of summary_text, which the prompt elided; the output layer is Conv2D(1), so [..., 0] is its channel;
+  best_epoch is 1-based in v034's train_one, and the loss check agrees to 2.5e-7).
+
+
 2026-12-08  v039 training results: Q_c from (b, q) with whitened 3x3 patches, 9 trainings (no evaluation yet)
 ----------------------------------------------------------------------------------------------------------
 - All 9 trainings of tmp/v039/queue.sh finished, EXIT 0 (three docker parts, 09:20-18:08 UTC; logs
