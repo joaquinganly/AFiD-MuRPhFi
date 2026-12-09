@@ -5,6 +5,16 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  Figure v039/qc_stencil_kink/Qc_stencil_kink_clean.png: the stencil/kink figure without titles (user's request)
+-------------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-09): Qc_stencil_kink.png without panel titles or suptitles, each panel identified by its
+  y-axis label alone; one seed of the raw-input model; models named by their inputs only, (b, s) -> Q_c and
+  (b*, s*) -> Q_c (* = whitened). Seed 42 of both (the only whitened seed). From the stored
+  v039/qc_stencil_kink/stencil_kink.npz (nothing recomputed), by the one-off script tmp/v039/plot_stencil_kink_clean.py
+  (refuses to overwrite); Qc_stencil_kink.png kept. The patch sums printed in the old titles are not on the figure
+  (they are in summary.txt). Layout check: no titles, no text outside the canvas or overlapping.
+
+
 2026-12-09  Qc_whitening_errors_v033.png redrawn with the asterisk notation (user's request)
 -----------------------------------------------------------------------------------------
 - Asked by the user (2026-12-09): panel titles (b, q) -> Q_c, (b, q*) -> Q_c, (b*, q) -> Q_c, (b*, q*) -> Q_c instead
