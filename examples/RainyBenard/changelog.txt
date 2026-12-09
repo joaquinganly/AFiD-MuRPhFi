@@ -5,6 +5,22 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  Figure figures/presentation_extra/presentation_physics_given_all.png: D01b for every Q_c and Q_d network (user's request)
+---------------------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-09): presentation_physics_given.png (D01b) for every meaningful run, ordered from highest
+  to lowest error, Q_c and Q_d in separate panels, * = whitened. e on the two test runs [model vs DNS], bar = mean over
+  the seeds, whisker = min to max (none for the one-seed models, marked with a dagger), log axis, dotted e = 1; models
+  ordered by the mean of their two bars. Q_c: v034 C1 (b, q, z), C2 (b, s, z), C3 (b, q), C4 (b, s) (raw; v034 as in
+  D01b, v033 differs only in the learning-rate schedule), v039 (b, q*), (b*, q), (b*, q*) (3 seeds), (b*, q*, z) and
+  (b*, s*) (1 seed). Q_d: v033 (b, log10 Ra) -> Q_d and b -> Q_d/kappa (raw), v034 the same with b*, v038 b* -> Q_d and
+  (b*, log10 Ra, Pr) -> Q_d. Not included: v035 Q_a (target Q) and the coarse Pi networks (v036/v037; other targets).
+  From the stored per_run_errors.csv files only, by the one-off script tmp/v039/plot_physics_all.py (refuses to
+  overwrite). Layout check: no text outside the canvas; the rotated tick labels do not overlap (perpendicular gap 49-50
+  px against a text height of 19 px).
+- Found while redrawing: D01b labels its first Q_c bar (b, q) -> Q_c, but that model is v034 Q_c_C1, inputs (b, q, z)
+  (presentation_figures.py, fig_physics). The new figure labels it (b, q, z); D01b itself not changed.
+
+
 2026-12-09  Figure s_histogram.png: number of cells in the 40 s-bins of the kink panels (user's request)
 --------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-09), out of curiosity: the bins of the kink panels as a histogram (counts against s).
