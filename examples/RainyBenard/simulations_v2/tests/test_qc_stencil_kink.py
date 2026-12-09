@@ -10,6 +10,9 @@ D. bin_means: counts and means equal a direct loop; empty bins nan; values outsi
 E. main() end to end on synthetic run folders (tiny v039 Q_c_wbs and v034-path Q_c_C4 models, 2 seeds each): outputs
    written; the exact and DNS columns of the kink table equal bin means computed independently from the raw files;
    stored check nan (no stored file); a second call refuses to overwrite.
+   Named models (added 2026-12-09): v034/Q_c_C4 v039/Q_c_wbs v034/Q_c_C3 (a (b, q) model, v034 code path) into
+   v039/qc_stencil_kink_Q_c_C4_Q_c_wbs_Q_c_C3/: the C3 bin means of Q^_c equal those of the full model's prediction
+   from the raw b and q files, computed independently; DNS and exact columns as in the default call.
 Usage (from simulations_v2/): python tests/test_qc_stencil_kink.py
 """
 import os
@@ -142,9 +145,10 @@ def make_run(label, ra, set_name):
     relq = 1e-3 * rng.normal(size=(T.NZ, T.NY, NT))
     qc = 20.0 * np.maximum(relq, 0.0)
     np.savez(d / f"{label}_fields_Q.npz", theta=theta, rel_q=relq)
-    np.savez(d / f"{label}_q.npz", q=rng.random((T.NZ, T.NY, NT)))
+    qf = rng.random((T.NZ, T.NY, NT))
+    np.savez(d / f"{label}_q.npz", q=qf)
     np.savez_compressed(d / "Q_d_c.npz", Q_d=rng.normal(size=(T.NZ, T.NY, NT)), Q_c=qc)
-    raw[label] = {"s": relq, "Q_c": qc}
+    raw[label] = {"s": relq, "Q_c": qc, "b": theta, "q": qf}
 
 
 for label, ra in train.items():
@@ -155,8 +159,10 @@ T.CONFIGS["Q_c_C4"] = {"inputs": ("b", "q_minus_qs"), "target": "Q_c"}          
 _wc = T.write_or_check_config_files
 T.write_or_check_config_files, T.VERSION, T.OUT_DIR = V._write_or_check, "v034", tmp / "v034"
 T.main(["Q_c_C4"])
+T.CONFIGS["Q_c_C3"] = {"inputs": ("b", "q"), "target": "Q_c"}
+T.main(["Q_c_C3"])
 T.write_or_check_config_files, T.VERSION, T.OUT_DIR = _wc, "v039", tmp / "v039"
-del T.CONFIGS["Q_c_C4"]
+del T.CONFIGS["Q_c_C4"], T.CONFIGS["Q_c_C3"]
 check(json.loads((tmp / "v034" / "Q_c_C4" / "config.json").read_text())["whitening"] is None,
       "E: synthetic C4 trained without whitening")
 
@@ -168,7 +174,7 @@ S = np.concatenate([raw[l]["s"][:, :, VA][rs][:, cs].transpose(2, 0, 1).reshape(
 Y = np.concatenate([raw[l]["Q_c"][:, :, VA][rs][:, cs].transpose(2, 0, 1).reshape(-1) for l in train])
 with np.load(out / "stencil_kink.npz") as z:
     e = z["edges"]
-    ok = float(z["gamma_tau"]) == 20.0 and z["median__v034__1"].shape == (2, 9) and z["median__v039__2"].shape == (2, 9)
+    ok = float(z["gamma_tau"]) == 20.0 and z["median__Q_c_C4__1"].shape == (2, 9) and z["median__Q_c_wbs__2"].shape == (2, 9)
     ok = ok and np.isclose(e[-1], np.percentile(S[Y > 0], 99)) and np.isclose(e[0], -e[-1])
     for b in range(len(e) - 1):
         m = (S >= e[b]) & ((S < e[b + 1]) if b < len(e) - 2 else (S <= e[b + 1]))
@@ -178,10 +184,30 @@ with np.load(out / "stencil_kink.npz") as z:
 check(bool(ok), "E: kink table: exact and DNS bin means equal an independent computation from the raw files")
 check("largest |difference| / max|stored| = nan" in (out / "summary.txt").read_text(), "E: stored check nan without the file")
 try:
-    K.main()
+    K.main([])
     check(False, "E: second call refuses to overwrite")
 except SystemExit:
     check(True, "E: second call refuses to overwrite")
+
+K.main(["v034/Q_c_C4", "v039/Q_c_wbs", "v034/Q_c_C3"])
+out3 = tmp / "v039" / "qc_stencil_kink_Q_c_C4_Q_c_wbs_Q_c_C3"
+d3 = tmp / "v034" / "Q_c_C3"
+with np.load(d3 / "normalization_constants.npz") as f:
+    mu, sd = dict(zip(f["inputs"], f["input_mean"])), dict(zip(f["inputs"], f["input_std"]))
+    tm, ts = float(f["target_mean"]), float(f["target_std"])
+mdl = tf.keras.models.load_model(d3 / "seed_1" / "model.keras", compile=False)
+qhat = []
+for l in train:
+    Xr = np.stack([np.moveaxis((raw[l][c][:, :, VA] - mu[c]) / sd[c], -1, 0) for c in ("b", "q")], -1).astype(np.float32)
+    qhat.append(K.centre(np.asarray(mdl(Xr, training=False))[..., 0].astype(np.float64) * ts + tm, rs, cs))
+qhat = np.concatenate(qhat)
+with np.load(out3 / "stencil_kink.npz") as z3, np.load(out / "stencil_kink.npz") as z1:
+    _, ref = K.bin_means(S, {"q": qhat}, z3["edges"])
+    ok = np.allclose(z3["bin__q__Q_c_C3__1"], ref["q"], rtol=1e-4, atol=1e-6, equal_nan=True)
+    ok = ok and np.allclose(z3["bin__dns"], z1["bin__dns"], equal_nan=True) and np.allclose(z3["bin__exact"], z1["bin__exact"], equal_nan=True)
+    ok = ok and z3["median__Q_c_C3__2"].shape == (2, 9)
+check(bool(ok) and (out3 / "Qc_stencil_kink.png").is_file(),
+      "E: named models incl. (b, q) C3: Q^_c bin means = full model on the raw b, q files; DNS and exact columns unchanged")
 shutil.rmtree(tmp)
 
 print(f"\n{len(failures)} failure(s)")

@@ -5,6 +5,31 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  Stencil/kink figure with a (b, q) -> Q_c example; qc_stencil_kink.py takes the models on the command line
+-----------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-09): add to the clean stencil/kink figure a model that shows what "wrong" looks like, e.g.
+  (b, q) -> Q_c; a new figure. Model: v034 Q_c_C3 (raw b, q; the same version and seed, 42, as the (b, s) panel). For
+  inputs (b, q) the stencil is d Q^_c / d q: at fixed b, q_s(b, z) is fixed, so d s / d q = 1 and the exact slope is the
+  same, (gamma/tau) H(s) at the centre, 0 elsewhere.
+- simulations_v2/diagnostics/qc_stencil_kink.py: models as version/config arguments (default unchanged: v034/Q_c_C4
+  v039/Q_c_wbs), inputs (b, q - q_s) or (b, q) (each run loaded once per input set; s for the binning always from the
+  (b, q - q_s) load); keys of the data file per configuration and seed (median__<config>__<seed>, ...; the default
+  folder v039/qc_stencil_kink/ keeps its earlier v034__42 / v039__42 keys); output v039/qc_stencil_kink_<configs>/;
+  stored check over every v034 model. tests/test_qc_stencil_kink.py: added a (b, q) model end to end, its Q^_c bin means
+  equal an independent prediction from the raw b and q files (12 checks, pass: tmp/v039/test_qc_stencil_kink_2.log,
+  EXIT 0). Independent review (subagent, code in its prompt): its three conditional points do not apply (centre()
+  only selects cells; the frame selection depends only on the frame blocks, the same for every input set; configuration
+  names are unique and checked).
+- Run: python diagnostics/qc_stencil_kink.py v034/Q_c_C4 v039/Q_c_wbs v034/Q_c_C3 (tmp/v039/qc_stencil_kink_3.log, EXIT 0),
+  output v039/qc_stencil_kink_Q_c_C4_Q_c_wbs_Q_c_C3/. Check against v034/xai/qc_jacobian.npz (C4 and C3): 3.95e-8; C4
+  and Q_c_wbs identical to the first run. C3 [model], median d Q^_c / d q over the condensing cells: 0.000-0.002 on every
+  entry, sums 0.009 / 0.007 / 0.005 (seeds 42-44; exact 20). Kink [model vs DNS], seed 42: Q^_c about 1e-3 for s < 0
+  (exact 0), 0.66-0.69 of the DNS for s > 2.5e-3; patch-sum slope at most 1.0 (exact 20).
+- New figure v039/qc_stencil_kink_Q_c_C4_Q_c_wbs_Q_c_C3/Qc_stencil_kink_clean.png (one-off script
+  tmp/v039/plot_stencil_kink_clean_bq.py, from the stored npz; no titles; seed 42; inputs as names). Layout check: no
+  text outside the canvas or overlapping.
+
+
 2026-12-09  Figure v039/qc_stencil_kink/Qc_stencil_kink_clean.png: the stencil/kink figure without titles (user's request)
 -------------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-09): Qc_stencil_kink.png without panel titles or suptitles, each panel identified by its
