@@ -5,6 +5,34 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  v039 Q_c_wbs results: whitening s slows training, keeps the test error at low Ra, doubles it at high Ra; stencil
+--------------------------------------------------------------------------------------------------------------------------
+- Training of Q_c_wbs seed 42 (tmp/v039/Q_c_wbs_42.log, EXIT 0): 150 epochs (the limit), best epoch 150, so still
+  improving; best validation loss 0.00506 (v034 C4: 0.00109 / 0.00169 / 0.00167). Learning curve: 0.20 (epoch 1),
+  0.093 (15), 0.030 (50), 0.008 (89); C4 was at 0.005-0.03 from epoch 2 on. Evaluation (tmp/v039/evaluate_wbs.log,
+  EXIT 0; v039/evaluation_Q_c_wbs/): validation loss recomputed = Keras history to 2.2e-7.
+- e = sqrt(sum_i (Q^_c,i - Q_c,i)^2 / sum_i Q_c,i^2) [model vs DNS]: validation blocks of the training runs 0.011 (Ra
+  5e6) to 0.155 (Ra 1e8); test runs Ra 8.7e6 / 1.5e8: 0.026 / 0.174. C4 seeds 42 / 43 / 44: validation 0.0096-0.078;
+  test 0.021 / 0.074, 0.027 / 0.096, 0.026 / 0.095. So at Ra 8.7e6 within C4's seed range, at Ra 1e8 (validation) and
+  1.5e8 (test) about 2 times C4's error.
+- Stencil and kink (diagnostics/qc_stencil_kink.py, tmp/v039/qc_stencil_kink.log, EXIT 0, 1.6 min; outputs
+  v039/qc_stencil_kink/): 3 666 432 cells, 92 819 condensing; check of the C4 medians against
+  v034/xai/qc_jacobian.npz: 3.95e-8 (relative). Median J_s,pq over the condensing cells [model], rows z+1 / z / z-1:
+      exact     0 0 0 / 0 20 0 / 0 0 0                                        sum 20
+      C4 42     +1.16 +1.87 +0.88 / +2.20 +3.66 +2.67 / +1.93 +2.79 +2.29     sum 19.5  (43: 15.5, 44: 18.0; all 9 > 0)
+      Q_c_wbs   +2.27 -3.03 +1.46 / -9.05 +32.4 -10.3 / +5.55 -11.8 +8.57     sum 16.1
+  Kink, bin means over all cells by the centre s: Q^_c of both models follows (gamma/tau) max(s, 0) in every bin
+  (e.g. 0 < s < 5.1e-4: DNS 2.45e-3, C4 2.47-2.51e-3, Q_c_wbs 2.47e-3; -5.1e-4 < s < 0, exact 0: C4 1.2-1.6e-4,
+  Q_c_wbs 0.94e-4). Patch-sum slope sum_pq J_s,pq: C4 0.93-1.00 just below s = 0, 12.7-14.8 just above, 19.5-20.7 for
+  s > 5e-4; Q_c_wbs 0.85, 10.9, 18.6-20.2. Centre slope J_s,00 for s > 5e-4: C4 3.3-3.8; Q_c_wbs from +54 to -81
+  between bins (exact 20).
+- Reading: neither network learned the pointwise kink. C4 applies gamma/tau to a smoothed s (all 9 weights positive);
+  Q_c_wbs applies an oscillating stencil (centre 32, nearest neighbours -3 to -12) whose weights cancel to a sum near
+  gamma/tau. Hypothesis (not checked against the data): s is smooth on the grid scale, so the data fix mainly the sum
+  (and low moments) of the stencil; whitening gives the fine-scale patch directions the same weight as the mean, and
+  the network uses them, which costs accuracy where s has grid-scale structure (high Ra).
+
+
 2026-12-09  diagnostics/qc_stencil_kink.py: stencils and kink of (b, s) -> Q_c, raw (v034 C4) vs whitened (v039 Q_c_wbs)
 --------------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-09): look at the stencils of (b*, s*) -> Q_c, to see whether it still spreads its slope in
