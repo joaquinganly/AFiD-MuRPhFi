@@ -12,6 +12,9 @@
 #             square root; the centre value carries the same information. Tests whether the missing height explains
 #             the gap to (b, q - q_s) -> Q_c (v034 Q_c_C4): q_s = exp(alpha (b - beta z)) needs z. 6977 trainable
 #             parameters.
+#   Q_c_wbs : b, s -> Q_c (s = q - q_s, "q_minus_qs")   b patch and s patch whitened, each with its own transform
+#             (added 2026-12-09, user's request): the counterpart of v034 Q_c_C4 (b, s raw) with whitened inputs;
+#             6945 trainable parameters, as C4.
 #
 # Imports "v034 stencil CNN.py" (as v038 does) and changes only the following; everything else (data, split, the
 # layers after the first one, padding, z-scoring from the training frames, run weights sigma^2 / mean(y^2) so that
@@ -56,8 +59,9 @@ if getattr(m, "_modified_by", None) or getattr(m, "_modified_by_v036", False) or
     raise RuntimeError("the v034 module in this process was already modified by another wrapper; import one only")
 m._modified_by = "v039"
 
-WHITENED = {"Q_c_wbq": ("b", "q"), "Q_c_wb": ("b",), "Q_c_wq": ("q",), "Q_c_wbqz": ("b", "q")}
-INPUTS_OF = {"Q_c_wbqz": ("b", "q", "z")}          # default ("b", "q")
+WHITENED = {"Q_c_wbq": ("b", "q"), "Q_c_wb": ("b",), "Q_c_wq": ("q",), "Q_c_wbqz": ("b", "q"),
+            "Q_c_wbs": ("b", "q_minus_qs")}
+INPUTS_OF = {"Q_c_wbqz": ("b", "q", "z"), "Q_c_wbs": ("b", "q_minus_qs")}    # default ("b", "q")
 CENTRE_CHANNELS = ("z",)                            # passed as their centre value, no patch
 
 m.VERSION = "v039"

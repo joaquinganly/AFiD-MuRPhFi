@@ -5,6 +5,24 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  v039 Q_c_wbs: (b*, s*) -> Q_c (s = q - q_s; * = whitened), seed 42; evaluation per set of field channels
+------------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-09): before the whitened Q network (b*, s*, log10 Ra) -> Q (v035, two seeds, next), train
+  the whitened counterpart of v034 Q_c_C4 (b, s raw), then look at its stencils: does it still spread its slope in s
+  over the 3x3 patch, or does it learn the kink of (gamma/tau) max(s, 0)? No network with s as input had any whitened
+  input before (v033/v034 C2, C4; v036/v037 Pi_cond: none; v035 Q_a: b only). One seed (42), as for Q_c_wbqz.
+- simulations_v2/"v039 stencil CNN.py": configuration Q_c_wbs (inputs b, q_minus_qs; both whitened, each its own
+  transform; the cells of v034's fit_whitening). 6945 trainable parameters, as C4.
+- simulations_v2/"v039 evaluate.py": each run is loaded once per set of field channels (b, q or b, q - q_s), so models
+  reading different files are evaluated correctly in one call; before, the run was loaded once with b, q for every
+  model, which was correct only because every evaluated model read b, q.
+- Tests: tests/test_v039.py (Q_c_wbs through settings, whitening, first layer, parameters, receptive field; 68 checks)
+  and tests/test_v039_evaluate.py (Q_c_wbs and Q_c_wbq in one call, e recomputed independently for both): pass
+  (tmp/v039/test_v039_3.log, test_v039_evaluate_3.log, EXIT 0).
+- Training: python "v039 stencil CNN.py" Q_c_wbs 42 (tmp/v039/Q_c_wbs_42.log), then python "v039 evaluate.py" Q_c_wbs
+  (tmp/v039/evaluate_wbs.log; output v039/evaluation_Q_c_wbs/).
+
+
 2026-12-09  v039 Q_c_wbqz results: adding z to (b*, q*) changes e little; still 5-7 times above (b, q - q_s) -> Q_c
 ------------------------------------------------------------------------------------------------------------------
 - Training of Q_c_wbqz seed 42 (09:48-10:51 UTC, tmp/v039/Q_c_wbqz_42.log, EXIT 0): 119 epochs, best 107, best

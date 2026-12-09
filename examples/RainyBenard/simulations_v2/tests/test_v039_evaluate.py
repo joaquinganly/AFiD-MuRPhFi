@@ -16,6 +16,8 @@ B. End to end on synthetic run folders in a temporary ROOT: tiny models trained 
    - a second call refuses to overwrite.
    Named configurations (added 2026-12-09): Q_c_wbqz (b, q, z -> Q_c) trained, then main(["Q_c_wbqz"]): one row per
    seed, run and set in v039/evaluation_Q_c_wbqz/per_run_errors.csv, no figure, e recomputed independently with z.
+   Q_c_wbs (b, s -> Q_c) together with Q_c_wbq in one call: each gets its own field channels (s from rel_q, q from
+   the q file); e recomputed independently for both.
 Usage (from simulations_v2/): python tests/test_v039_evaluate.py
 """
 import os
@@ -95,10 +97,11 @@ def make_run(label, ra, set_name):
     theta = rng.random((T.NZ, T.NY, NT)) + 0.01
     q = rng.random((T.NZ, T.NY, NT))
     qc = rng.random((T.NZ, T.NY, NT))
-    np.savez(d / f"{label}_fields_Q.npz", theta=theta, rel_q=rng.normal(size=(T.NZ, T.NY, NT)))
+    relq = rng.normal(size=(T.NZ, T.NY, NT))
+    np.savez(d / f"{label}_fields_Q.npz", theta=theta, rel_q=relq)
     np.savez(d / f"{label}_q.npz", q=q)
     np.savez_compressed(d / "Q_d_c.npz", Q_d=rng.normal(size=(T.NZ, T.NY, NT)), Q_c=qc)
-    raw[label] = {"b": theta, "q": q, "Q_c": qc,
+    raw[label] = {"b": theta, "q": q, "Q_c": qc, "q_minus_qs": relq,
                   "z": np.broadcast_to(((np.arange(T.NZ) + 0.5) / T.NZ)[:, None, None], (T.NZ, T.NY, NT))}
 
 
@@ -230,6 +233,20 @@ check(len(zrows) == 14 and {r["config"] for r in zrows} == {"Q_c_wbqz"} and len(
       and not any(zout.glob("*.png")) and math.isclose(a, ze[("2", "Ra_1e7_Pr_1", "val")], rel_tol=1e-5)
       and math.isclose(b, ze[("2", "Ra_8.7e6_Pr_1", "test")], rel_tol=1e-5),
       "B: named configuration Q_c_wbqz: own folder, 14 rows, no figure, e recomputed independently with z")
+
+V.main(["Q_c_wbs"])
+E.main(["Q_c_wbs", "Q_c_wbq"])
+sout = tmp / "v039" / "evaluation_Q_c_wbs_Q_c_wbq"
+with open(sout / "per_run_errors.csv") as f:
+    srows = list(csv.DictReader(f))
+se = {(r["config"], r["seed"], r["run"], r["set"]): float(r["rel_rmse"]) for r in srows}
+ok = len(srows) == 28
+for config in ("Q_c_wbs", "Q_c_wbq"):
+    a = e_independent(config, "v039", 1, "Ra_1e8_Pr_1", VA)
+    b = e_independent(config, "v039", 1, "Ra_8.7e6_Pr_1", TR + VA)
+    ok = ok and math.isclose(a, se[(config, "1", "Ra_1e8_Pr_1", "val")], rel_tol=1e-5) \
+        and math.isclose(b, se[(config, "1", "Ra_8.7e6_Pr_1", "test")], rel_tol=1e-5)
+check(ok, "B: Q_c_wbs (b, s) and Q_c_wbq (b, q) in one call: each its own field channels; e recomputed independently")
 shutil.rmtree(tmp)
 
 print(f"\n{len(failures)} failure(s)")

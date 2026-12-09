@@ -17,6 +17,8 @@ D. main() end to end on synthetic run folders (Q_c_wq, one seed per call): norma
    stored transform; a stored whitening of another configuration is refused; an existing seed is not overwritten.
    Q_c_wbqz: inputs b, q, z; whitened_channels ['b', 'q']; config.json names z as centre value only; the reloaded
    model's first layer equals the stored transform.
+Q_c_wbs (b, s -> Q_c, s = q - q_s; added 2026-12-09) runs through A, B and C as the others (its field channels b,
+q_minus_qs; the second synthetic field plays s).
 Usage (from simulations_v2/): python tests/test_v039.py
 """
 import os
@@ -39,7 +41,8 @@ spec.loader.exec_module(v39)
 m = v39.m
 rng = np.random.default_rng(0)
 failures = []
-CONFIG_NAMES = ("Q_c_wbq", "Q_c_wb", "Q_c_wq", "Q_c_wbqz")
+CONFIG_NAMES = ("Q_c_wbq", "Q_c_wb", "Q_c_wq", "Q_c_wbqz", "Q_c_wbs")
+INPUTS_EXPECTED = {"Q_c_wbqz": ("b", "q", "z"), "Q_c_wbs": ("b", "q_minus_qs")}
 
 
 def check(cond, msg):
@@ -58,11 +61,11 @@ def expect_exit(fn, *args):
 
 # ------------------------------------------------------------------ A. settings
 check(m.VERSION == "v039" and m.OUT_DIR == SIM / "v039", "A: VERSION and OUT_DIR")
-check(m.CONFIGS == {c: {"inputs": ("b", "q", "z") if c == "Q_c_wbqz" else ("b", "q"), "target": "Q_c"}
-                    for c in CONFIG_NAMES}, "A: CONFIGS")
-check(v39.WHITENED == {"Q_c_wbq": ("b", "q"), "Q_c_wb": ("b",), "Q_c_wq": ("q",), "Q_c_wbqz": ("b", "q")},
-      "A: WHITENED")
-check(m.WHITEN_CONFIGS == CONFIG_NAMES, "A: all four use the fixed first layer")
+check(m.CONFIGS == {c: {"inputs": INPUTS_EXPECTED.get(c, ("b", "q")), "target": "Q_c"} for c in CONFIG_NAMES},
+      "A: CONFIGS")
+check(v39.WHITENED == {"Q_c_wbq": ("b", "q"), "Q_c_wb": ("b",), "Q_c_wq": ("q",), "Q_c_wbqz": ("b", "q"),
+                       "Q_c_wbs": ("b", "q_minus_qs")}, "A: WHITENED")
+check(m.WHITEN_CONFIGS == CONFIG_NAMES, "A: all five use the fixed first layer")
 v034_settings = {
     "SEEDS": (42, 43, 44), "TRAIN_FRAMES": (25, 750), "VAL_FRAMES": (811, 1000), "STRIDE": 3, "GAP_MIN": 60,
     "B_NEG_TOL": 0.01, "RUN_WEIGHTING": True, "STENCIL_FILTERS": 32, "POINTWISE_FILTERS": (64, 64),
@@ -128,7 +131,7 @@ for name in CONFIG_NAMES:
     fitted[name] = w
     ok = (w["W"].shape == (2, 9, 9) and w["xbar"].shape == (2, 9) and w["channels"] == v39.WHITENED[name]
           and w["eigenvalues"].shape == (9 * len(v39.WHITENED[name]),))
-    for k, c in enumerate(("b", "q")):
+    for k, c in enumerate(m.field_channels()):
         if c in v39.WHITENED[name]:
             P = sampled_patches(k)
             ok = ok and np.allclose(w["W"][k] @ np.cov(P, rowvar=False) @ w["W"][k].T, np.eye(9), rtol=0, atol=1e-8)
@@ -154,7 +157,7 @@ check(np.array_equal(ref_b["W"], w["W"][0]) and np.array_equal(ref_b["xbar"], w[
       f"B: b transform identical to v034's fit_whitening (eigenvalue ratio {ref_b['eigenvalues'][0] / ref_b['eigenvalues'][-1]:.1e})")
 
 # ------------------------------------------------------------------ C. model
-norm = {"b": (0.5, 0.2), "q": (0.4, 0.3), "z": (0.5, 0.29)}
+norm = {"b": (0.5, 0.2), "q": (0.4, 0.3), "z": (0.5, 0.29), "q_minus_qs": (-0.02, 0.05)}
 X3 = rng.normal(size=(1, m.NZ, m.NY, 3)).astype(np.float32)
 
 

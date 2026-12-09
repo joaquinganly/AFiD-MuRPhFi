@@ -20,6 +20,8 @@ Output: simulations_v2/v039/evaluation/ (refuses to overwrite): per_run_errors.c
   dotted e = 1).
 Added 2026-12-09: with configuration names as arguments, only those v039 configurations are evaluated (e.g. Q_c_wbqz:
   b, q, z -> Q_c), into simulations_v2/v039/evaluation_<names>/ (per_run_errors.csv and summary.txt; no figure).
+  Each run is loaded once per set of field channels (e.g. b, q or b, q - q_s), so models with different file inputs
+  can be evaluated together.
 Usage : python "v039 evaluate.py" [v039 config ...]   (from simulations_v2/, inside the Docker container)
 """
 import csv
@@ -108,12 +110,14 @@ def load_setup(version, name):
 
 def evaluate_run(label, setups):
     """Every model on one run: list of records (one per model, seed and set)."""
-    T.select_config("Q_c_wbq")
-    base = T.load_run(label)                      # raw b, q (the field channels of every model) and the target Q_c
     sets = {"train": ["train"], "val": ["val"]} if label in T.TRAIN_RUNS else {"test": ["train", "val"]}
-    recs = []
+    bases, recs = {}, []
     for su in setups:
         select(su["version"], su["name"])         # z, if an input, is built per batch from xm by the generator
+        key = tuple(T.field_channels())
+        if key not in bases:                      # raw field channels of this model (INPUTS order) and the target Q_c
+            bases[key] = T.load_run(label)
+        base = bases[key]
         run = dict(base, fields=base["fields"].copy())
         T.apply_input_norm(run, su["input_norm"])
         mean, std = su["target_norm"]
@@ -134,7 +138,7 @@ def evaluate_run(label, setups):
         del run
         gc.collect()
     print(f"  {label:<15} done", flush=True)
-    del base
+    del bases, base
     gc.collect()
     return recs
 
