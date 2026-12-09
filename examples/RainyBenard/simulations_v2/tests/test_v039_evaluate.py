@@ -14,6 +14,8 @@ B. End to end on synthetic run folders in a temporary ROOT: tiny models trained 
    - v034_check: nan without the stored file, 0 against a file with the same values, 0.01 after a 1 % change;
    - fig_errors receives the four panels in order and the CSV values of every seed; the PNG exists;
    - a second call refuses to overwrite.
+   Named configurations (added 2026-12-09): Q_c_wbqz (b, q, z -> Q_c) trained, then main(["Q_c_wbqz"]): one row per
+   seed, run and set in v039/evaluation_Q_c_wbqz/per_run_errors.csv, no figure, e recomputed independently with z.
 Usage (from simulations_v2/): python tests/test_v039_evaluate.py
 """
 import os
@@ -96,7 +98,8 @@ def make_run(label, ra, set_name):
     np.savez(d / f"{label}_fields_Q.npz", theta=theta, rel_q=rng.normal(size=(T.NZ, T.NY, NT)))
     np.savez(d / f"{label}_q.npz", q=q)
     np.savez_compressed(d / "Q_d_c.npz", Q_d=rng.normal(size=(T.NZ, T.NY, NT)), Q_c=qc)
-    raw[label] = {"b": theta, "q": q, "Q_c": qc}
+    raw[label] = {"b": theta, "q": q, "Q_c": qc,
+                  "z": np.broadcast_to(((np.arange(T.NZ) + 0.5) / T.NZ)[:, None, None], (T.NZ, T.NY, NT))}
 
 
 for label, ra in train.items():
@@ -140,7 +143,8 @@ def e_independent(config, version, seed, run, frames):
     with np.load(d / "normalization_constants.npz") as z:
         mu, sd = dict(zip(z["inputs"], z["input_mean"])), dict(zip(z["inputs"], z["input_std"]))
         tm, ts = float(z["target_mean"]), float(z["target_std"])
-    X = np.stack([np.moveaxis((raw[run][c][:, :, frames] - mu[c]) / sd[c], -1, 0) for c in ("b", "q")], -1)
+        inputs = [str(c) for c in z["inputs"]]
+    X = np.stack([np.moveaxis((raw[run][c][:, :, frames] - mu[c]) / sd[c], -1, 0) for c in inputs], -1)
     mdl = tf.keras.models.load_model(d / f"seed_{seed}" / "model.keras", compile=False)
     p = np.asarray(mdl(X.astype(np.float32), training=False))[..., 0].astype(np.float64) * ts + tm
     yy = np.moveaxis(raw[run]["Q_c"][:, :, frames], -1, 0)
@@ -213,6 +217,19 @@ try:
     check(False, "B: second call refuses to overwrite")
 except SystemExit:
     check(True, "B: second call refuses to overwrite")
+
+V.main(["Q_c_wbqz"])
+E.main(["Q_c_wbqz"])
+zout = tmp / "v039" / "evaluation_Q_c_wbqz"
+with open(zout / "per_run_errors.csv") as f:
+    zrows = list(csv.DictReader(f))
+ze = {(r["seed"], r["run"], r["set"]): float(r["rel_rmse"]) for r in zrows}
+a = e_independent("Q_c_wbqz", "v039", 2, "Ra_1e7_Pr_1", VA)
+b = e_independent("Q_c_wbqz", "v039", 2, "Ra_8.7e6_Pr_1", TR + VA)
+check(len(zrows) == 14 and {r["config"] for r in zrows} == {"Q_c_wbqz"} and len(captured) == 1
+      and not any(zout.glob("*.png")) and math.isclose(a, ze[("2", "Ra_1e7_Pr_1", "val")], rel_tol=1e-5)
+      and math.isclose(b, ze[("2", "Ra_8.7e6_Pr_1", "test")], rel_tol=1e-5),
+      "B: named configuration Q_c_wbqz: own folder, 14 rows, no figure, e recomputed independently with z")
 shutil.rmtree(tmp)
 
 print(f"\n{len(failures)} failure(s)")

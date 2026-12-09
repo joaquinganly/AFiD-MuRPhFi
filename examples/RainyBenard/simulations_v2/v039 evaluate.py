@@ -18,7 +18,9 @@ Output: simulations_v2/v039/evaluation/ (refuses to overwrite): per_run_errors.c
   Qc_whitening_errors.png (one row of 4 panels, drawn by fig_errors of diagnostics/presentation_figures.py, the
   function that drew C01b: e of each seed per run against log10 Ra; training block, validation block, test runs;
   dotted e = 1).
-Usage : python "v039 evaluate.py"   (from simulations_v2/, inside the Docker container)
+Added 2026-12-09: with configuration names as arguments, only those v039 configurations are evaluated (e.g. Q_c_wbqz:
+  b, q, z -> Q_c), into simulations_v2/v039/evaluation_<names>/ (per_run_errors.csv and summary.txt; no figure).
+Usage : python "v039 evaluate.py" [v039 config ...]   (from simulations_v2/, inside the Docker container)
 """
 import csv
 import gc
@@ -50,7 +52,7 @@ BATCH = 8
 MODELS = (("v034", "Q_c_C3"), ("v039", "Q_c_wq"), ("v039", "Q_c_wb"), ("v039", "Q_c_wbq"))
 PANELS = (("Q_c_C3", r"$(b,\,q)\to Q_c$, raw"), ("Q_c_wq", r"$(b,\,q)\to Q_c$, $q$ whitened"),
           ("Q_c_wb", r"$(b,\,q)\to Q_c$, $b$ whitened"), ("Q_c_wbq", r"$(b,\,q)\to Q_c$, $b$ and $q$ whitened"))
-INPUTS = ("b", "q")
+INPUTS = ("b", "q")                        # of v034 Q_c_C3; a v039 configuration's own inputs from its CONFIGS entry
 TARGET = "Q_c"
 
 
@@ -75,13 +77,19 @@ def metrics(acc):
 # 2. Models and runs
 # ============================================================
 
+def select(version, name):
+    """Inputs and target of a model in the loader (v034 Q_c_C3 has the inputs and target of v039 Q_c_wbq)."""
+    T.select_config(name if version == "v039" else "Q_c_wbq")
+
+
 def load_setup(version, name):
     """Configuration, normalisation, models and summaries of one trained configuration."""
     d = ROOT / version / name
     if not (d / "summary.json").is_file():
         sys.exit(f"{d}/summary.json missing")
     cfg = json.loads((d / "config.json").read_text())
-    if tuple(cfg["inputs"]) != INPUTS or cfg["target"] != TARGET or cfg["train_runs"] != T.TRAIN_RUNS \
+    inputs = tuple(T.CONFIGS[name]["inputs"]) if version == "v039" else INPUTS
+    if tuple(cfg["inputs"]) != inputs or cfg["target"] != TARGET or cfg["train_runs"] != T.TRAIN_RUNS \
             or cfg["blocks"] != {"train_frames": list(T.TRAIN_FRAMES), "val_frames": list(T.VAL_FRAMES),
                                  "stride": T.STRIDE, "gap_min": T.GAP_MIN}:
         sys.exit(f"{d}/config.json does not match the expected inputs, target, runs or blocks")
@@ -100,10 +108,12 @@ def load_setup(version, name):
 
 def evaluate_run(label, setups):
     """Every model on one run: list of records (one per model, seed and set)."""
-    base = T.load_run(label)                      # raw b, q and the target Q_c (inputs and target as every setup)
+    T.select_config("Q_c_wbq")
+    base = T.load_run(label)                      # raw b, q (the field channels of every model) and the target Q_c
     sets = {"train": ["train"], "val": ["val"]} if label in T.TRAIN_RUNS else {"test": ["train", "val"]}
     recs = []
     for su in setups:
+        select(su["version"], su["name"])         # z, if an input, is built per batch from xm by the generator
         run = dict(base, fields=base["fields"].copy())
         T.apply_input_norm(run, su["input_norm"])
         mean, std = su["target_norm"]
@@ -146,7 +156,7 @@ def loss_checks(setups, records):
 
 def v034_check(records):
     """Largest relative difference between the recomputed v034 Q_c_C3 errors and v034/evaluation/per_run_errors.csv
-    (nan if that file is absent), and the number of rows compared."""
+    (nan if that file is absent or no Q_c_C3 record is given), and the number of rows compared."""
     path = ROOT / "v034" / "evaluation" / "per_run_errors.csv"
     if not path.is_file():
         return float("nan"), 0
@@ -179,7 +189,9 @@ def errors_by_run(records, configs, seeds):
 
 
 def summary_text(records, setups, checks, v034_diff, best):
-    L = ["v039 evaluation: (b, q) -> Q_c with whitened 3x3 patches against the raw-input baseline v034 Q_c_C3.",
+    configs = [su["name"] for su in setups]
+    models = ", ".join(su["version"] + " " + su["name"] for su in setups)
+    L = [f"v039 evaluation of {models} (Q_c).",
          "e = sqrt(sum_i (Q^_c,i - Q_c,i)^2 / sum_i Q_c,i^2), i = grid cell of the set's frames [model vs DNS];",
          "e = 0: perfect prediction, e = 1: predicting 0. Sets: training block (train) and validation block (val) of",
          "the training runs; test runs: both blocks (test).", "",
@@ -197,7 +209,6 @@ def summary_text(records, setups, checks, v034_diff, best):
         L.append(f"   {su['name']:<8} {s:>4} {su['summary'][s]['best_val_loss']:>10.4e}   "
                  + "   ".join(f"{run}: {e[run]:.4f}" for run in T.TEST_RUNS))
     L += ["", "3. e per run and set: mean over the seeds [min, max]"]
-    configs = [n for _, n in MODELS]
     L.append(f"   {'run':<15} {'set':<5} " + " ".join(f"{n:>30}" for n in configs))
     for run in T.TRAIN_RUNS + T.TEST_RUNS:
         for st in ("train", "val", "test"):
@@ -210,14 +221,18 @@ def summary_text(records, setups, checks, v034_diff, best):
     return "\n".join(L) + "\n"
 
 
-def main():
+def main(argv=None):
     t0 = time.time()
-    out = ROOT / "v039" / "evaluation"
+    names = list(sys.argv[1:] if argv is None else argv)
+    unknown = [n for n in names if n not in T.CONFIGS]
+    if unknown:
+        sys.exit(f"unknown v039 configurations {unknown}; choose from {list(T.CONFIGS)}")
+    models = tuple(("v039", n) for n in names) if names else MODELS
+    out = ROOT / "v039" / ("evaluation_" + "_".join(names) if names else "evaluation")
     if out.exists() and any(out.iterdir()):
         sys.exit(f"{out} exists and is not empty; refusing to overwrite.")
     T.configure_gpu()                                          # TF32 off (v034 USE_TF32 = False)
-    T.select_config("Q_c_wbq")                                 # inputs (b, q), target Q_c: those of every model here
-    setups = [load_setup(v, n) for v, n in MODELS]
+    setups = [load_setup(v, n) for v, n in models]
     print("models: " + ", ".join(f"{s['version']} {s['name']} seeds {s['seeds']}" for s in setups), flush=True)
     records = []
     for label in T.TRAIN_RUNS + T.TEST_RUNS:
@@ -234,8 +249,9 @@ def main():
     text = summary_text(records, setups, checks, v034_check(records), best)
     (out / "summary.txt").write_text(text)
     print("\n" + text)
-    E = errors_by_run(records, [c for c, _ in PANELS], {su["name"]: su["seeds"] for su in setups})
-    PF.fig_errors(E, PANELS, out / "Qc_whitening_errors.png")
+    if not names:
+        E = errors_by_run(records, [c for c, _ in PANELS], {su["name"]: su["seeds"] for su in setups})
+        PF.fig_errors(E, PANELS, out / "Qc_whitening_errors.png")
     print(f"Elapsed: {(time.time() - t0) / 60:.1f} min")
 
 

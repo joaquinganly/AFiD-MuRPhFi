@@ -1,17 +1,22 @@
 """Tests of "v039 stencil CNN.py" (TensorFlow on the CPU; plain script, no pytest).
 
-A. Settings: VERSION, OUT_DIR, CONFIGS (three configurations, inputs b, q, target Q_c), WHITENED, WHITEN_CONFIGS; every
-   training setting is still v034's; the wrappers are installed in the v034 module; a second import is refused.
+A. Settings: VERSION, OUT_DIR, CONFIGS (Q_c_wbq, Q_c_wb, Q_c_wq: inputs b, q; Q_c_wbqz: inputs b, q, z; target Q_c),
+   WHITENED, WHITEN_CONFIGS; every training setting is still v034's; the wrappers are installed in the v034 module; a
+   second import is refused.
 B. fit_whitening on in-memory runs with smooth, ill-conditioned b and q: for each whitened channel W_k S_k W_k^T = I on
    the sampled patches (S_k their covariance) and xbar_k their mean; a raw channel gets W = I, xbar = 0; eigenvalues
-   9 per whitened channel, descending; the b transform equals v034's own fit_whitening exactly (same cells).
-C. Model, each configuration: the fixed float64 first layer gives W_k (x_k - xbar_k) for both channels at an interior
-   cell and at both wall rows (ghost 2 wall - edge, periodic in y), and is not trainable; 6945 trainable parameters
-   (as v034 Q_c_C3); receptive field exactly 3 x 3 for b and for q (periodic in y).
+   9 per whitened channel, descending; the b transform equals v034's own fit_whitening exactly (same cells);
+   Q_c_wbqz's transforms equal Q_c_wbq's exactly (z has no patch).
+C. Model, each configuration: the fixed float64 first layer gives W_k (x_k - xbar_k) for b and q at an interior cell
+   and at both wall rows (ghost 2 wall - edge, periodic in y), and for Q_c_wbqz the centre value of z as output 18; it
+   is not trainable; trainable parameters 6945 (as v034 Q_c_C3), 6977 for Q_c_wbqz; receptive field exactly 3 x 3 for
+   b and q (periodic in y), the centre cell only for z.
 D. main() end to end on synthetic run folders (Q_c_wq, one seed per call): normalization_constants.npz holds
-   whiten_W (2, 9, 9) with W_b = I, whitened_channels ['q']; config.json names the whitened channels; the second seed
-   loads the identical whitening; the saved model reloads and its first layer equals the stored transform; a stored
-   whitening of another configuration is refused; an existing seed is not overwritten.
+   whiten_W (2, 9, 9) with W_b = I, whitened_channels ['q']; config.json names the whitened channels (and no centre
+   channel); the second seed loads the identical whitening; the saved model reloads and its first layer equals the
+   stored transform; a stored whitening of another configuration is refused; an existing seed is not overwritten.
+   Q_c_wbqz: inputs b, q, z; whitened_channels ['b', 'q']; config.json names z as centre value only; the reloaded
+   model's first layer equals the stored transform.
 Usage (from simulations_v2/): python tests/test_v039.py
 """
 import os
@@ -34,7 +39,7 @@ spec.loader.exec_module(v39)
 m = v39.m
 rng = np.random.default_rng(0)
 failures = []
-CONFIG_NAMES = ("Q_c_wbq", "Q_c_wb", "Q_c_wq")
+CONFIG_NAMES = ("Q_c_wbq", "Q_c_wb", "Q_c_wq", "Q_c_wbqz")
 
 
 def check(cond, msg):
@@ -53,9 +58,11 @@ def expect_exit(fn, *args):
 
 # ------------------------------------------------------------------ A. settings
 check(m.VERSION == "v039" and m.OUT_DIR == SIM / "v039", "A: VERSION and OUT_DIR")
-check(m.CONFIGS == {c: {"inputs": ("b", "q"), "target": "Q_c"} for c in CONFIG_NAMES}, "A: CONFIGS")
-check(v39.WHITENED == {"Q_c_wbq": ("b", "q"), "Q_c_wb": ("b",), "Q_c_wq": ("q",)}, "A: WHITENED")
-check(m.WHITEN_CONFIGS == CONFIG_NAMES, "A: all three use the fixed first layer")
+check(m.CONFIGS == {c: {"inputs": ("b", "q", "z") if c == "Q_c_wbqz" else ("b", "q"), "target": "Q_c"}
+                    for c in CONFIG_NAMES}, "A: CONFIGS")
+check(v39.WHITENED == {"Q_c_wbq": ("b", "q"), "Q_c_wb": ("b",), "Q_c_wq": ("q",), "Q_c_wbqz": ("b", "q")},
+      "A: WHITENED")
+check(m.WHITEN_CONFIGS == CONFIG_NAMES, "A: all four use the fixed first layer")
 v034_settings = {
     "SEEDS": (42, 43, 44), "TRAIN_FRAMES": (25, 750), "VAL_FRAMES": (811, 1000), "STRIDE": 3, "GAP_MIN": 60,
     "B_NEG_TOL": 0.01, "RUN_WEIGHTING": True, "STENCIL_FILTERS": 32, "POINTWISE_FILTERS": (64, 64),
@@ -69,8 +76,9 @@ v034_settings = {
 }
 for k, v in v034_settings.items():
     check(getattr(m, k) == v, f"A: {k} = {v!r} (as v034)")
-check(m.CHANNELS["b"]["source"] == ("fields", "theta") and m.CHANNELS["q"]["source"] == ("q", "q"),
-      "A: b and q read as in v034 Q_c_C3")
+check(m.CHANNELS["b"]["source"] == ("fields", "theta") and m.CHANNELS["q"]["source"] == ("q", "q")
+      and m.CHANNELS["z"]["source"] == "grid" and m.CHANNELS["z"]["wall"] == (0.0, 1.0),
+      "A: b, q and z read as in v034 Q_c_C3 / Q_c_C1")
 check(m.fit_whitening is v39.fit_whitening and m.load_whitening is v39.load_whitening
       and m.whitening_weights is v39.whitening_weights and m.select_config is v39.select_config
       and m.write_or_check_config_files is v39.write_or_check_config_files, "A: wrappers installed in the v034 module")
@@ -113,9 +121,11 @@ def sampled_patches(ch):
     return np.concatenate(out).astype(np.float64)
 
 
+fitted = {}
 for name in CONFIG_NAMES:
     m.select_config(name)
     w = v39.fit_whitening(runs)
+    fitted[name] = w
     ok = (w["W"].shape == (2, 9, 9) and w["xbar"].shape == (2, 9) and w["channels"] == v39.WHITENED[name]
           and w["eigenvalues"].shape == (9 * len(v39.WHITENED[name]),))
     for k, c in enumerate(("b", "q")):
@@ -126,8 +136,10 @@ for name in CONFIG_NAMES:
         else:
             ok = ok and np.array_equal(w["W"][k], np.eye(9)) and np.array_equal(w["xbar"][k], np.zeros(9))
     ok = ok and bool(np.all(np.diff(w["eigenvalues"].reshape(-1, 9), axis=1) <= 0))
-    check(bool(ok), f"B: {name}: W S W^T = I and xbar for {v39.WHITENED[name]}, identity for the raw channel, "
+    check(bool(ok), f"B: {name}: W S W^T = I and xbar for {v39.WHITENED[name]}, identity for a raw channel, "
                     "eigenvalues descending")
+check(all(np.array_equal(fitted["Q_c_wbqz"][k], fitted["Q_c_wbq"][k]) for k in ("W", "xbar", "eigenvalues")),
+      "B: Q_c_wbqz's transforms equal Q_c_wbq's (z has no patch)")
 
 # v034's own fit_whitening (its source, executed in the v034 module's namespace; v039 replaced the module attribute)
 src = (SIM / "v034 stencil CNN.py").read_text()
@@ -142,8 +154,8 @@ check(np.array_equal(ref_b["W"], w["W"][0]) and np.array_equal(ref_b["xbar"], w[
       f"B: b transform identical to v034's fit_whitening (eigenvalue ratio {ref_b['eigenvalues'][0] / ref_b['eigenvalues'][-1]:.1e})")
 
 # ------------------------------------------------------------------ C. model
-norm = {"b": (0.5, 0.2), "q": (0.4, 0.3)}
-X = rng.normal(size=(1, m.NZ, m.NY, 2)).astype(np.float32)
+norm = {"b": (0.5, 0.2), "q": (0.4, 0.3), "z": (0.5, 0.29)}
+X3 = rng.normal(size=(1, m.NZ, m.NY, 3)).astype(np.float32)
 
 
 def ghost(f, wb, wt):
@@ -154,31 +166,41 @@ def ghost(f, wb, wt):
 
 for name in CONFIG_NAMES:
     m.select_config(name)
+    nin = len(m.INPUTS)
+    X = X3[..., :nin]
     w = v39.fit_whitening(runs)
     pad = m.padding_args(norm)
     model = m.build_stencil_cnn(pad, f"test_{name}", 42, whiten=w)
     ntrain = int(sum(np.prod(v.shape) for v in model.trainable_variables))
-    check(ntrain == 6945, f"C: {name}: trainable parameters {ntrain} (v034 Q_c_C3: 6945)")
+    want = 6977 if name == "Q_c_wbqz" else 6945
+    check(ntrain == want, f"C: {name}: trainable parameters {ntrain} (expected {want})")
     wl = model.get_layer("whiten")
     check(not wl.trainable and wl.dtype == "float64" and len(wl.trainable_weights) == 0,
           f"C: {name}: first layer fixed and float64")
     out = np.asarray(tf.keras.Model(model.inputs, wl.output)(X, training=False))
-    ok = out.shape == (1, m.NZ, m.NY, 18)
+    ok = out.shape == (1, m.NZ, m.NY, 18 + (nin - 2))
     for k in range(2):
         g = ghost(X[0, ..., k].astype(np.float64), pad["wall_bottom"][k], pad["wall_top"][k])
         for i0, j0 in ((5, 30), (0, 0), (m.NZ - 1, m.NY - 1)):
             p = np.array([g[1 + i0 + di, 1 + j0 + dj] for di in (-1, 0, 1) for dj in (-1, 0, 1)])
             ok = ok and np.allclose(out[0, i0, j0, 9 * k:9 * k + 9], w["W"][k] @ (p - w["xbar"][k]),
                                     rtol=1e-9, atol=1e-9)
-    check(bool(ok), f"C: {name}: outputs 9k..9k+8 = W_k (x_k - xbar_k) for b and q, interior and both wall rows")
+    if nin == 3:
+        ok = ok and np.allclose(out[0, ..., 18], X[0, ..., 2].astype(np.float64), rtol=0, atol=1e-12)
+    check(bool(ok), f"C: {name}: outputs 9k..9k+8 = W_k (x_k - xbar_k) for b and q, interior and both wall rows"
+                    + (", output 18 = z (centre)" if nin == 3 else ""))
     y0 = np.asarray(model(X, training=False))[0, ..., 0]
     ok = True
-    for ch in (0, 1):
+    for ch in range(nin):
         Xp = X.copy()
         Xp[0, 7, m.NY - 1, ch] += 1.0
         rows, cols = np.nonzero(np.asarray(model(Xp, training=False))[0, ..., 0] != y0)
-        ok = ok and rows.size > 0 and set(rows) <= {6, 7, 8} and set(cols) <= {m.NY - 2, m.NY - 1, 0}
-    check(bool(ok), f"C: {name}: receptive field 3 x 3 for b and q, periodic in y")
+        if ch < 2:
+            ok = ok and rows.size > 0 and set(rows) <= {6, 7, 8} and set(cols) <= {m.NY - 2, m.NY - 1, 0}
+        else:
+            ok = ok and rows.size > 0 and set(rows) == {7} and set(cols) == {m.NY - 1}
+    check(bool(ok), f"C: {name}: receptive field 3 x 3 for b and q, periodic in y"
+                    + ("; centre cell only for z" if nin == 3 else ""))
 
 # ------------------------------------------------------------------ D. main() end to end
 humid_src = SIM / "runs" / "Ra_1e6_Pr_1" / "humid.in"
@@ -232,7 +254,9 @@ check(W1.shape == (2, 9, 9) and np.array_equal(W1[0], np.eye(9)) and np.array_eq
 cfg = json.loads((cdir / "config.json").read_text())
 check(cfg["version"] == "v039" and cfg["inputs"] == ["b", "q"] and cfg["target"] == "Q_c"
       and cfg["whitening"]["whitened_channels"] == ["q"]
-      and "whitened for ['q']" in cfg["architecture"]["first_layer"], "D: config.json names the whitened channels")
+      and "whitened for ['q']" in cfg["architecture"]["first_layer"]
+      and "centre value" not in cfg["architecture"]["first_layer"] + cfg["whitening"]["construction"],
+      "D: config.json names the whitened channels (no centre channel)")
 v39.main(["Q_c_wq", "2"])
 with np.load(cdir / "normalization_constants.npz") as f:
     check(np.array_equal(f["whiten_W"], W1) and np.array_equal(f["whiten_xbar"], xb1),
@@ -246,6 +270,21 @@ for s_ in (1, 2):
     kern, bias = mdl.get_layer("whiten").get_weights()
     ok = ok and np.array_equal(kern, kref) and np.array_equal(bias, bref)
 check(bool(ok), "D: both reloaded models' first layer = the stored transform")
+
+v39.main(["Q_c_wbqz", "1"])
+zdir = m.OUT_DIR / "Q_c_wbqz"
+with np.load(zdir / "normalization_constants.npz") as f:
+    Wz, xbz = f["whiten_W"], f["whiten_xbar"]
+    ok = (Wz.shape == (2, 9, 9) and [str(c) for c in f["whitened_channels"]] == ["b", "q"]
+          and [str(c) for c in f["inputs"]] == ["b", "q", "z"])
+cfgz = json.loads((zdir / "config.json").read_text())
+ok = ok and cfgz["inputs"] == ["b", "q", "z"] and "centre value only (no patch) for ['z']" in cfgz["architecture"]["first_layer"]
+m.select_config("Q_c_wbqz")
+kz, bz = v39.whitening_weights({"W": Wz, "xbar": xbz})
+kern, bias = tf.keras.models.load_model(zdir / "seed_1" / "model.keras", compile=False).get_layer("whiten").get_weights()
+ok = ok and kern.shape == (3, 3, 3, 19) and np.array_equal(kern, kz) and np.array_equal(bias, bz)
+check(bool(ok), "D: Q_c_wbqz: inputs b, q, z; b and q whitened; z centre only; reloaded first layer = stored transform")
+
 m.select_config("Q_c_wbq")
 check(expect_exit(v39.load_whitening, cdir / "normalization_constants.npz"),
       "D: a stored whitening of another configuration is refused")

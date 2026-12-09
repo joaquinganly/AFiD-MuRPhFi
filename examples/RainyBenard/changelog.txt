@@ -5,6 +5,28 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-09  v039 Q_c_wbqz: (b*, q*, z) -> Q_c (* = whitened; z as centre value), seed 42 only
+---------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-09), after the v039 evaluation showed the whitened (b, q) networks 5-6 times worse on the
+  test runs than (b, q - q_s) -> Q_c (v034 Q_c_C4): train (b*, q*, z) -> Q_c with one seed. Hypothesis tested (not
+  checked against the data before this run): (b, q) lack the height z that q_s = exp(alpha (b - beta z)) needs.
+- simulations_v2/"v039 stencil CNN.py": configuration Q_c_wbqz (inputs b, q, z; b and q whitened as in Q_c_wbq, the
+  same cells, so the same transforms; z passed as its centre value only, CENTRE_CHANNELS: on the uniform grid its 3x3
+  patch z_i + p dz spans only {1, p}, so its covariance is singular). fit_whitening accepts centre channels;
+  whitening_weights: 9 outputs per patch channel, then one per centre channel; the config.json texts of the three
+  trained configurations are unchanged (the extra phrase appears only with a centre channel). 6977 trainable
+  parameters (6945 + 32 weights of z into the first 1x1 layer).
+- simulations_v2/"v039 evaluate.py": configuration names as arguments evaluate only those v039 configurations, into
+  v039/evaluation_<names>/ (per_run_errors.csv, summary.txt; no figure); select_config per model (z is built from xm by
+  the generator). The default call is unchanged.
+- Tests: tests/test_v039.py (added: Q_c_wbqz transforms equal Q_c_wbq's; first-layer output 18 = z at the centre;
+  6977 trainable parameters; receptive field of z = the centre cell; main() end to end) and tests/test_v039_evaluate.py
+  (added: named configuration: own folder, 14 rows, no figure, e recomputed independently with z): pass
+  (tmp/v039/test_v039_2.log, tmp/v039/test_v039_evaluate_2.log, EXIT 0).
+- Training: python "v039 stencil CNN.py" Q_c_wbqz 42, log tmp/v039/Q_c_wbqz_42.log; then
+  python "v039 evaluate.py" Q_c_wbqz.
+
+
 2026-12-09  v039 evaluation: (b, q) -> Q_c with whitened patches vs v034 Q_c_C3, per run; figure as C01b
 ---------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-09): a figure like C01b (presentation_qc_errors.png): one row of 4 panels, e of every
