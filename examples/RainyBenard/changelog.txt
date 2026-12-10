@@ -5,6 +5,30 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-10  v035/analysis_2: every figure but Q_channel_shares_pct.png redrawn (notation, log Ra axes; user's request)
+----------------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-10): redo the figures of simulations_v2/v035/analysis_2 except the channel shares, in our
+  notation (models named by their inputs, * = whitened 3x3 patch; log10 Ra, not rho); remove the best z-profile
+  reference from Q_errors_by_run; Ra on a log axis in Q_ablation_errors; a cleaner Q_jacobian_by_run.
+- One-off script tmp/v035_redraw/redraw_analysis_2.py (refuses to overwrite), from the stored jacobian.npz, xai.npz,
+  per_run_errors.csv, dns_vs_cnn.npz and the v035/Q_a histories; no network evaluated, data files unchanged. The 10
+  previous renders moved to tmp/v035_redraw/old_renders/analysis_2/; log tmp/v035_redraw/final_run.log (EXIT 0).
+- Labels: v035 Q_a = (b*, s, log10 Ra) -> Q; the sum = (b*, log10 Ra) -> Q_d (v034 Q_d_a) + (b, s) -> Q_c (v034 C4),
+  checked against the normalization constants (one 9 x 9 whitening each for Q_a and Q_d_a, on b; none for C4). r_rho
+  and e_-rho renamed r_Ra and e_-Ra; stencil neighbours labelled z-1, z, z+1 / y-1, y, y+1.
+- Q_ablation_errors and Q_jacobian_by_run: each run at its Ra on a log axis (was one evenly spaced slot per run);
+  training runs dots, test runs stars. Q_jacobian_by_run: Q_a and the sum only (Q_d_a and C4 are the sum's parts),
+  marker = mean over the 3 seeds, bar = min to max, no panel titles; y labels J_b.u_20, J_b.u_02, J_b.u_22 (dry),
+  J_s,00 and sum_kl J_s,kl (wet), r_Ra (all cells); dashed lines: exact Q.
+- Q_joint: its axis range [P_0.01, P_99.99] of the DNS Q (every 10th frame from 25) was not stored; recomputed from the
+  DNS as dns_run() does. Check: the DNS marginal of every stored joint histogram is <= the DNS histogram on the same
+  edges in every bin and holds >= 99.996 % of the cells in range. Snapshot y extent now read from bou.in (ly = 16, as
+  hard-coded before). x ticks of Q_profiles and Q_joint limited to 5 (they overlapped at Ra = 1.5e8, as before).
+- Checked: no text outside the canvas or overlapping in any of the 10 figures; stored exact-Q medians equal L and
+  (gamma/tau) delta (difference 0). Reviewed by a subagent; its points (axis-limit check, tick-label reading, extent
+  from bou.in, an unused variable) applied before the final render.
+
+
 2026-12-09  Figure figures/presentation_extra/presentation_physics_given_all.png: D01b for every Q_c and Q_d network (user's request)
 ---------------------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-09): presentation_physics_given.png (D01b) for every meaningful run, ordered from highest
