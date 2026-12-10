@@ -5,6 +5,20 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-10  v035/analysis_2: Q_template_shares with the exact Q on all and dry cells (user's request)
+-----------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-10): the exact Q was drawn on dry cells only, the network on all and dry cells; draw the
+  exact Q on both. The template Shapley values of the exact Q credit b only through kappa Lap b in every cell (Q_c
+  depends on s alone, held at the cell's own value), so its shares exist on every cell set and differ [model]: the
+  d_z^2 share is 0.940 (dry) vs 0.832 (all) at Ra = 1e7 and 0.973 vs 0.848 at Ra = 1.5e8; the wet cells (0.5-4 % of the
+  cells) carry much of sum phi^2. Now: filled diamonds = all cells, open = dry cells. The all-cells exact curve is also
+  the reference of the (b*, log10 Ra) -> Q_d curve (the exact Q_d gives b the same credits). Shares of the exact Q off
+  d_z^2, d_y^2, d_z^2 d_y^2: at most 3.2e-9 (not drawn).
+- tmp/v035_redraw/redraw_analysis_2.py changed; previous render moved to
+  tmp/v035_redraw/old_renders/analysis_2/Q_template_shares_round1.png; log tmp/v035_redraw/final_run_round3.log.
+  Layout check passed; reviewed by a subagent.
+
+
 2026-12-10  v035/analysis_2: Q_jacobian_by_run in operator coefficients, Q_snapshots with 3 columns (user's request)
 --------------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-10): in Q_jacobian_by_run use the associated operators in place of J_b . u_ab; Q_snapshots
