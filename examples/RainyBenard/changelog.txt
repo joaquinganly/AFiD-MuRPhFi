@@ -5,6 +5,21 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-10  v035/analysis_2: Q_ablation_errors bottom-row titles named by operators (user's request)
+----------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-10): the template ablations were titled e_-u20, e_-u02, e_-u22, e_-u00; now
+  "e_-d_z^2: d_z^2 part of b removed", "e_-d_y^2: ...", "e_-d_z^2 d_y^2: ...", "e_-<b>: patch mean of b removed"
+  (same templates, indices 3, 5, 8, 0 of jacobian_attribution.TEMPLATE_ORDER; the ablation is b -> b - a_k u_k,
+  a_k = u_k . (b - bbar)). Suptitle reworded without u_k. Same data.
+- Checked on the way (user's question on the exact e_-s ~ 1), tmp/v035_redraw/check_es_identity.py (log
+  check_es_identity.log) [DNS]: on the explained cells, the stored exact e_-s equals |Q_c| / |Q| to 4 digits (1.0145,
+  1.0201, 0.9867 at Ra 1e7, 1.5e8, 1e6), since s -> sbar (centre -0.056) turns max(s, 0) off and leaves kappa Lap b
+  exact. |Q_d| / |Q| = 0.31-0.43; corr(Q_d, Q_c) = -0.14 to -0.26, so e_-s can exceed 1. e_-x is not a share.
+- tmp/v035_redraw/redraw_analysis_2.py changed; previous render moved to
+  tmp/v035_redraw/old_renders/analysis_2/Q_ablation_errors_round1.png; log tmp/v035_redraw/final_run_round4.log.
+  Layout check passed; reviewed by a subagent.
+
+
 2026-12-10  v035/analysis_2: Q_template_shares with the exact Q on all and dry cells (user's request)
 -----------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-10): the exact Q was drawn on dry cells only, the network on all and dry cells; draw the
