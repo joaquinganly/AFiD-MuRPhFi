@@ -5,6 +5,25 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-10  v035/analysis_2: Q_jacobian_by_run in operator coefficients, Q_snapshots with 3 columns (user's request)
+--------------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-10): in Q_jacobian_by_run use the associated operators in place of J_b . u_ab; Q_snapshots
+  with 3 columns (DNS Q, prediction of the sum, prediction of Q_a), the 4 rows kept.
+- Q_jacobian_by_run, b panels: coefficients c_ab of the discrete operators in the b stencil in Laplacian units,
+  Jt_b = (dz^2/kappa) dQ^/db = sum_ab c_ab D_a (x) D_b, D_0 = (1, 1, 1)/3, D_2 = (1, -2, 1) (z along rows, y along
+  columns): d_z^2 = D_2 (x) D_0, d_y^2 = D_0 (x) D_2, d_z^2 d_y^2 = D_2 (x) D_2 (Haralick 1984, IEEE PAMI 6, 58-68, for
+  the 3x3 tensor-product polynomial basis). From the stored medians of Jt_b . u_ab: u_ab = v_ab / |v_ab| (checked
+  against jacobian_attribution.U) and the v_ab are orthogonal, so c_ab = Jt_b . u_ab / |v_ab| (|v_20| = |v_02| =
+  sqrt 2, |v_22| = 6); a median scales the same way. Exact (5-point L): 1, 1, -2/3 (were sqrt 2, sqrt 2, -4 as template
+  coordinates; -2/3 because L = D_2 (x) e + e (x) D_2 with e = (0, 1, 0) = D_0 - D_2 / 3). [model] sum: 0.98 to
+  1.11, 0.96 to 1.06, -0.68 to -0.62; Q_a: 0.22 to 1.09, 0.05 to 0.48, -0.25 to +0.31. s panels relabelled dQ^/ds,
+  centre and patch sum; r_Ra unchanged.
+- Q_snapshots: 3 columns, no differences; same seed (42), frames and colour scale per row.
+- tmp/v035_redraw/redraw_analysis_2.py: optional figure names on the command line (only those drawn; the DNS fields
+  read only for Q_joint). Previous renders moved to tmp/v035_redraw/old_renders/analysis_2/<name>_round1.png; log
+  tmp/v035_redraw/final_run_round2.log. Layout check passed; reviewed by a subagent.
+
+
 2026-12-10  v035/analysis_2: every figure but Q_channel_shares_pct.png redrawn (notation, log Ra axes; user's request)
 ----------------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-10): redo the figures of simulations_v2/v035/analysis_2 except the channel shares, in our
