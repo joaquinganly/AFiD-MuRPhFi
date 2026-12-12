@@ -5,6 +5,16 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-12  v040 results: best validation losses of the four Q networks (seed 42)
+---------------------------------------------------------------------------------
+- Queue tmp/v040/queue.sh in two parts (11:58-15:05, 15:09-16:07), every step EXIT 0; status tmp/v040/status.log;
+  outputs simulations_v2/v040/<config>/ (summary.txt, seed_42/history.csv, loss plots, model).
+- Best validation loss = mean relative MSE over the 8 training runs, frames 811..1000 (epochs run, best epoch):
+  Q_raw (b, q, q_s) 0.0498 (107, 95); Q_wb (b*, q, q_s) 0.0205 (136, 124); Q_wbq (b*, q*, q_s) 0.0617 (95, 83);
+  Q_wbqqs (b*, q*, q_s*) 0.0535 (95, 83). Reference v035 Q_a (b*, s, log10 Ra), seeds 42/43/44: 0.0593/0.0432/0.0803.
+- One seed each; the v035 seeds alone differ by up to 1.9x, so the differences between the v040 networks are not
+  established. Test-run errors (Ra 8.7e6, 1.5e8) not computed.
+
 2026-12-12  v040: Q from (b, q, q_s) without log10 Ra, raw and with whitened patches (4 configurations, seed 42)
 ----------------------------------------------------------------------------------------------------------------
 - Agreed with the user (2026-12-12): four networks for the whole source term Q = Q_d + Q_c with inputs b, q and the
