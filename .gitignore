@@ -64,3 +64,5 @@ examples/RainyBenard/simulations_v2/Convergence test/*
 !examples/RainyBenard/simulations_v2/v039 evaluate.py
 # v040 stencil CNN: Q from (b, q, q_s) without log10 Ra, raw and with whitened patches (outputs in simulations_v2/v040/ stay ignored)
 !examples/RainyBenard/simulations_v2/v040 stencil CNN.py
+# v041 stencil CNN: v040 with log10 Ra as a fourth input (outputs in simulations_v2/v041/ stay ignored)
+!examples/RainyBenard/simulations_v2/v041 stencil CNN.py

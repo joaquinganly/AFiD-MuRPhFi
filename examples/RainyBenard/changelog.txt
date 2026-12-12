@@ -5,6 +5,26 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-12  v041: v040 with log10 Ra as a fourth input (4 configurations, seed 42); training queue
+--------------------------------------------------------------------------------------------------
+- Agreed with the user (2026-12-12, option 1 of the discussion): retrain the four v040 networks with log10 Ra added,
+  then analyse all eight (v040 and v041) together, with v035 Q_a and v034 C4 as references. Purpose (the user's): can
+  a network form s = q - q_s when given q and q_s separately, raw or whitened. Reason for Ra: Q_d = kappa Lap b needs
+  kappa = (Ra Pr)^(-1/2), not an input of v040 (v038: b -> Q_d without Ra, best validation loss 4.6e-2 to 4.8e-2,
+  against 8.2e-4 for v034 Q_d_a with log10 Ra). v041 Q_wb (b*, q, q_s, log10 Ra) and v035 Q_a (b*, s, log10 Ra)
+  differ only in q, q_s given instead of s; v040 against v041 isolates the Ra input.
+- New script simulations_v2/v041 stencil CNN.py: imports v040 and changes only VERSION/OUT_DIR, the inputs of every
+  configuration (log10_Ra appended: b, q, q_s, log10_Ra -> Q; names Q_raw, Q_wb, Q_wbq, Q_wbqqs as v040) and v039's
+  CENTRE_CHANNELS (log10_Ra added, as z in v039 Q_c_wbqz): in the whitened configurations log10 Ra enters the fixed
+  first layer as its centre value (7265 trainable parameters); in Q_raw the trainable 3 x 3 convolution sees the
+  constant log10 Ra map, whose 9 weights per filter act only through their sum (7521 parameters, 256 redundant).
+  The b, q, q_s whitening transforms equal v040's (same cells). .gitignore: the script is tracked.
+- Test simulations_v2/tests/test_v041.py (settings; transforms identical with and without log10_Ra; parameter counts,
+  first layer with the log10 Ra centre pass-through, receptive fields; load_run and batch-generator channel order;
+  main() end to end on synthetic runs): 26 checks pass, log tmp/v041/test_v041.log. Reviewed by a subagent.
+- Training: resumable queue tmp/v041/queue.sh (v040's with v041 paths; Q_raw, Q_wb, Q_wbq, Q_wbqqs, seed 42; logs
+  tmp/v041/<config>_42.log, status tmp/v041/status.log); outputs simulations_v2/v041/<config>/. Results: a later entry.
+
 2026-12-12  v040 results: best validation losses of the four Q networks (seed 42)
 ---------------------------------------------------------------------------------
 - Queue tmp/v040/queue.sh in two parts (11:58-15:05, 15:09-16:07), every step EXIT 0; status tmp/v040/status.log;
