@@ -5,6 +5,27 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-12  v040: Q from (b, q, q_s) without log10 Ra, raw and with whitened patches (4 configurations, seed 42)
+----------------------------------------------------------------------------------------------------------------
+- Agreed with the user (2026-12-12): four networks for the whole source term Q = Q_d + Q_c with inputs b, q and the
+  saturation humidity q_s, no log10 Ra (the user's choice), one seed each (42); the (b*, s*, log10 Ra) -> Q run planned
+  for v035/Q_full_whitened is dropped. Configurations (* = whitened 3 x 3 patch, own transform per channel):
+  Q_raw (b, q, q_s; trainable 3 x 3 first layer, as v034 Q_c_C3), Q_wb (b*, q, q_s), Q_wbq (b*, q*, q_s),
+  Q_wbqqs (b*, q*, q_s*). 7233 trainable parameters each.
+- New script simulations_v2/v040 stencil CNN.py: imports v039 (per-channel whitening; whitening cells as v034's) and
+  changes only VERSION/OUT_DIR, CONFIGS (target Q), WHITEN_CONFIGS, a derived input channel q_s and the config writer.
+  q_s = exp(alpha (b - beta z)) at cell centres, computed per frame with postprocess.py's saturation() from the stored
+  float64 b, xm of cordin_info.h5 and alpha, beta of humid.in, stored float32; ghost-cell walls q_s = 1 (bottom) and
+  exp(-3) (top) (v034 QS_WALL). Everything else (data, split, loss, schedule, model selection) is v034's.
+- Notes for reading the results (hypotheses, not checked against the data): without log10 Ra the network cannot know
+  kappa = (Ra Pr)^(-1/2) except through the fields; b and q_s together determine z = (b - ln(q_s)/alpha)/beta, so these
+  inputs carry height, unlike (b, s); s = q - q_s is a linear function of the inputs (whitened or not).
+- Test simulations_v2/tests/test_v040.py (settings; per-channel whitening; first layer, parameter count and receptive
+  field of every configuration; main() end to end on synthetic runs; real data Ra 1e6, 306 frames: q_s + stored
+  rel_q = stored q to 3.0e-8, q_s 0.051 to 0.996): passes, log tmp/v040/test_v040.log. Reviewed by a subagent.
+- Training: resumable queue tmp/v040/queue.sh (Q_raw, Q_wb, Q_wbq, Q_wbqqs, seed 42; logs tmp/v040/<config>_42.log,
+  status tmp/v040/status.log); outputs simulations_v2/v040/<config>/. Results: a later entry.
+
 2026-12-10  v035/analysis_2: Q_ablation_errors bottom-row titles named by operators (user's request)
 ----------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-10): the template ablations were titled e_-u20, e_-u02, e_-u22, e_-u00; now
