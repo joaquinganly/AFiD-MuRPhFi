@@ -5,6 +5,19 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-13  v041 results: best validation losses of the four Q networks with log10 Ra (seed 42)
+-----------------------------------------------------------------------------------------------
+- Queue tmp/v041/queue.sh: Q_raw 22:56-00:06, Q_wb 00:06-01:39, Q_wbq 09:28-10:28 (restarted; entry below),
+  Q_wbqqs 10:28-11:39, every step EXIT 0; status tmp/v041/status.log; outputs simulations_v2/v041/<config>/.
+- Best validation loss = mean relative MSE over the 8 training runs, frames 811..1000 (epochs run, best epoch),
+  v041 (with log10 Ra) vs v040 (without): Q_raw 0.0256 (150, 150) vs 0.0498; Q_wb 0.0130 (150, 150) vs 0.0205;
+  Q_wbq 0.0551 (95, 83) vs 0.0617; Q_wbqqs 0.0492 (114, 102) vs 0.0535. Reference v035 Q_a (b*, s, log10 Ra),
+  seeds 42/43/44: 0.0593/0.0432/0.0803. Q_raw and Q_wb stopped at the 150-epoch limit with the best epoch last
+  (not converged); Q_wbq and Q_wbqqs by early stopping.
+- One seed each; the v035 seeds alone differ by up to 1.9x, so only gaps well beyond that are notable: v041 Q_wb is
+  3.3-6.2x below the three Q_a seeds (one change: q, q_s given instead of s) and 4.2x below v041 Q_wbq. Test-run
+  errors, wet/dry split and the kink of dQ^/dq not yet computed (the joint v040/v041 analysis).
+
 2026-12-13  v041 Q_wbq interrupted (container stopped ~02:29); moved aside and restarted (user's instruction)
 -------------------------------------------------------------------------------------------------------------
 - Queue part 2 (started 02:23:43) stopped during epoch 2 of Q_wbq: tmp/v041/Q_wbq_42.log ends at 02:28:55 without an
