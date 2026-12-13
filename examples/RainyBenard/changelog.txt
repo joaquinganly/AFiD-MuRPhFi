@@ -5,6 +5,17 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-13  v041 Q_wbq interrupted (container stopped ~02:29); moved aside and restarted (user's instruction)
+-------------------------------------------------------------------------------------------------------------
+- Queue part 2 (started 02:23:43) stopped during epoch 2 of Q_wbq: tmp/v041/Q_wbq_42.log ends at 02:28:55 without an
+  EXIT line and status.log has no end line, so the whole container stopped; GPU idle at 09:26. Cause not checked
+  (hypothesis: the computer slept or Docker/WSL restarted; the remote link was also down 05:39-09:26). Q_raw and Q_wb
+  had ended with EXIT 0 before; Q_wbqqs had not started.
+- User's instruction (2026-12-13): any interrupted run must be restarted. Moved, not deleted: the log to
+  tmp/v041/aborted/Q_wbq_42_interrupted_20261213.log; the outputs (config.json, normalization_constants.npz,
+  seed_42 after epoch 1) to simulations_v2/aborted/v041_Q_wbq_interrupted_20261213/. Queue tmp/v041/queue.sh
+  relaunched (skips Q_raw and Q_wb; trains Q_wbq and Q_wbqqs, seed 42). Results: a later entry.
+
 2026-12-12  v041: v040 with log10 Ra as a fourth input (4 configurations, seed 42); training queue
 --------------------------------------------------------------------------------------------------
 - Agreed with the user (2026-12-12, option 1 of the discussion): retrain the four v040 networks with log10 Ra added,
