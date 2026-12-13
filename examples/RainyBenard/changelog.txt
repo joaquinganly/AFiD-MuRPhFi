@@ -5,6 +5,42 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-13  v040/v041 joint Q analysis (diagnostics/v040_q_analysis.py): errors, Jacobians, kink, test runs, figures
+--------------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-13): every analysis done for v035 Q_a and the Q_c networks, on v040 and v041 together;
+  v035 Q_a's binned kink as the 'given s' reference; the b slope kept; snapshots for the best network only; and a bar
+  chart of e on the two test runs for every model (as presentation_physics_given_all.png). Shapley values and
+  ablation left out (agreed): with q_s an input they replace q_s or b by references off the data (Frye et al. 2021).
+- New simulations_v2/diagnostics/v040_q_analysis.py, parts eval | jac | dns | figs, outputs simulations_v2/v040/analysis/
+  (refuses to overwrite). Loads every model through the v041 module and v035's (xai_attribution.py cannot be imported
+  alongside); reuses qc_stencil_kink.py's patch, gradient and binning functions; references read from the stored
+  v035/analysis_2 files and the stored C4 kink file. New for networks with input q_s: the b slope along the data,
+  Jt_b|| = (dz^2/kappa)(dQ^/db + alpha q_s dQ^/dq_s) (dQ^/db alone is not fixed by the data, where q_s = f(b, z)).
+- Test simulations_v2/tests/test_v040_q_analysis.py (inputs bit-identical to the training pipeline; exact stand-in
+  networks: Jt_b = L, Jt_b||, J_q, J_q_s, J_s, r_Ra = 1, operator coefficients 1, 1, -2/3, kink, e = 0 / beta = 0,
+  e = 1 for Q^ = 0; every part through main(); every figure drawn; refusal to overwrite): 22 checks pass
+  (tmp/v040_analysis/test_v040_q_analysis_2.log; the first run failed on a negative error bar from rounding (now
+  clipped) and a wrong string test in the test itself). Independent review (subagent): no error in the maths; its
+  'no pooled train keys in the stored file' was wrong (they exist); robustness points noted, no change.
+- Run 19:23-19:54 (tmp/v040_analysis/{eval,jac,dns,figs}.log, status.log; all EXIT 0). Checks: validation loss
+  recomputed vs training for the 8 networks <= 3.4e-7; v035 Q_a seed 42 recomputed vs stored per_run_errors.csv 1.2e-8
+  (18 rows), vs stored jacobian.npz per-run medians 1.5e-15; s bins vs stored kink file 0; DNS series vs stored
+  dns_vs_cnn.npz <= 1.1e-16, t*, t_q equal. Layout check: no problems in the 10 figures (not inspected visually).
+- Results (seed 42 only; model vs DNS / exact):
+  - Kink, bin means over all sampled cells of the 8 training runs: with q raw (Q_raw, Q_wb, with and without Ra) the
+    patch-summed slope sum_pq dQ^/dq is 0.00-0.03 for s < 0 and 16.6-19.4 for s > 0 (exact 0 and 20), centre only
+    1.3-2.2: the step at s = 0 is learned, spread over the 3 x 3 patch, as v034 C4 (given s, target Q_c: sum 19.9-20.2,
+    centre 3.4-3.6). v035 Q_a (given s, target Q): sum 2.9-14.4 for s > 0 over its 3 seeds. With q whitened (Q_wbq,
+    Q_wbqqs): sum 0.26-0.54 for s > 0, centre values -187 to +1305 (cancelling stencils): no response to a uniform
+    change of q.
+  - Dry cells, operator coefficients of Jt_b|| (pooled medians; exact 1, 1, -2/3): v041 Q_wb 0.79, 0.41, -0.36 (the
+    closest); v040 Q_wb 0.50, 0.22, -0.04; Q_raw (both) ~0 (|c| < 0.01); Q_a 0.57-0.68, 0.10-0.35, -0.31 to 0.13.
+    r_Ra on dry cells: v041 0.41-0.62, Q_a 0.63-0.70 (exact 1).
+  - e on the test runs (both blocks; Ra 8.7e6 / 1.5e8): v041 Q_wb 0.071 / 0.267, v041 Q_raw 0.138 / 0.252, v040 Q_wb
+    0.103 / 0.287; whitened-q networks 0.150-0.168 / 0.384-0.439; Q_a seed 42 0.152 / 0.585; the separately trained
+    sum (stored, seed mean) about 0.025 / 0.13. beta on the test runs, frames >= 25: v040 +0.17 to +0.35 / -0.62 to
+    -0.79, v041 -0.05 to +0.08 / -0.10 to +0.05.
+
 2026-12-13  v041 results: best validation losses of the four Q networks with log10 Ra (seed 42)
 -----------------------------------------------------------------------------------------------
 - Queue tmp/v041/queue.sh: Q_raw 22:56-00:06, Q_wb 00:06-01:39, Q_wbq 09:28-10:28 (restarted; entry below),
