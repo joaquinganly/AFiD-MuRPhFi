@@ -43,7 +43,8 @@ simulations_v2/v040/analysis/; refuses to overwrite):
         profiles (t >= SPIN), e on frames 0..SPIN-1, SPIN..1000 and all, beta (frames >= SPIN); joint histograms of
         (Q, Q^) and snapshots at t* = argmax <Q_c>(t), t_q = argmin (t >= SPIN) for the best network of each version.
         Check: the DNS series and frames against the stored dns_vs_cnn.npz.
-  figs  From the outputs above and the stored references: Q_test_errors_bar (e on the test runs, every network,
+  figs [NAME ...]  From the outputs above and the stored references (only the named figures are saved, if names
+        are given; added 2026-12-18): Q_test_errors_bar (e on the test runs, every network,
         ordered by error; as figures/presentation_extra/presentation_physics_given_all.png), Q_errors_by_run,
         Q_training_curves, Q_jacobian_stencils, Q_jacobian_by_run, Q_kink, Q_timeseries, Q_profiles, Q_joint,
         Q_snapshots; a layout check of every figure (text inside the canvas, no overlaps).
@@ -120,7 +121,10 @@ PART_OUT = {"eval": ("per_run_errors.csv", "summary_eval.txt"),
             "figs": tuple(f"{n}.png" for n in ("Q_test_errors_bar", "Q_errors_by_run", "Q_training_curves",
                                                "Q_jacobian_stencils", "Q_jacobian_by_run", "Q_kink", "Q_timeseries",
                                                "Q_profiles", "Q_joint", "Q_snapshots"))}
+FIG_NAMES = tuple(n[:-4] for n in PART_OUT["figs"])
+KINK_YLIM = (-0.1, 22.0)                           # y limits of the two slope rows of Q_kink (user's request, 2026-12-18)
 CHECKS, ISSUES = [], []
+SAVE_ONLY = None                                   # figs part: names of the figures to save (None: all)
 
 
 def tag(key):
@@ -731,6 +735,9 @@ def check_layout(fig, name):
 
 
 def save(fig, name, dpi=200):
+    if SAVE_ONLY is not None and name not in SAVE_ONLY:
+        plt.close(fig)
+        return
     check_layout(fig, name)
     fig.savefig(OUT_DIR / f"{name}.png", dpi=dpi)
     plt.close(fig)
@@ -808,7 +815,7 @@ def fig_bar(recs, ref):
             ax.bar(x, e.mean(), width=0.36, color=col, alpha=0.85, label=rlab if k == 0 else None)
             if n > 1:
                 ax.errorbar(x, *whisker(e), color="k", capsize=4)
-    ax.set_xticks(range(len(rows)), [lab + (r"$^\dagger$" if n == 1 else "") for lab, n, _ in rows], fontsize=10)
+    ax.set_xticks(range(len(rows)), [lab for lab, _, _ in rows], fontsize=10)
     ax.set_yscale("log")
     ax.axhline(1.0, color="0.5", ls=":", label=r"$e=1$: $\hat Q=0$")
     ax.grid(True, axis="y", which="both", ls=":", alpha=0.5)
@@ -816,8 +823,8 @@ def fig_bar(recs, ref):
     h, l = ax.get_legend_handles_labels()
     h.append(Line2D([], [], color="k", marker="_", ls="", ms=10))
     l.append("mean over 3 seeds, whisker: min to max")
-    h.append(Line2D([], [], ls="", marker=r"$\dagger$", color="k", ms=9))
-    l.append(r"one seed (42);  $^*$: whitened $3\times3$ patch")
+    h.append(Line2D([], [], ls="", marker=""))
+    l.append(r"no whisker: one seed (42);  $^*$: whitened $3\times3$ patch")
     ax.legend(h, l, fontsize=9, loc="upper right")
     save(fig, "Q_test_errors_bar")
 
@@ -855,9 +862,7 @@ def fig_errors(recs, ref):
                 Line2D([], [], marker="o", ls="", color="0.4", label="validation block"),
                 Line2D([], [], marker="*", ls="", color="0.4", ms=11, label="test run (both blocks)"),
                 Line2D([], [], color="0.5", ls=":", label=r"$e=1$: $\hat Q=0$")]
-    fig.legend(handles=handles, loc="outside lower center", ncol=5, fontsize=10,
-               title="v040/v041: seed 42 (open: without, filled: with Ra); references: mean, bar min to max",
-               title_fontsize=10)
+    fig.legend(handles=handles, loc="outside lower center", ncol=5, fontsize=10)
     save(fig, "Q_errors_by_run")
 
 
@@ -1010,6 +1015,13 @@ def fig_kink(kz, cz):
         for ax in (a1, a2, a3):
             ax.axvline(0.0, color="0.7", lw=0.8)
             ax.grid(True, ls=":", alpha=0.5)
+        for ax, row in ((a1, "centre"), (a2, "patch sum")):
+            ax.set_ylim(*KINK_YLIM)
+            for line in ax.get_lines()[1:]:              # the curves (the first line is the exact step)
+                y = np.asarray(line.get_ydata(), float)
+                off = int(np.sum(np.isfinite(y) & ((y < KINK_YLIM[0]) | (y > KINK_YLIM[1]))))
+                if off:
+                    print(f"  Q_kink {v} {row}: {line.get_label()}: {off} of {len(y)} bins outside {KINK_YLIM}", flush=True)
         a2.legend(fontsize=8, loc="upper left")
     fig.suptitle(r"kink at $s=0$: all sampled cells of the 8 training runs, binned by the DNS $s$; seed 42 "
                  + ("" if c4_ok else "(stored C4 bins differ: C4 not drawn)"), fontsize=12)
@@ -1128,11 +1140,15 @@ def part_figs():
 # ============================================================
 
 def main(argv=None):
+    global SAVE_ONLY
     argv = sys.argv[1:] if argv is None else argv
-    if len(argv) != 1 or argv[0] not in PART_OUT:
-        sys.exit(f"usage: python diagnostics/v040_q_analysis.py <{' | '.join(PART_OUT)}>")
+    names = list(argv[1:])
+    if not argv or argv[0] not in PART_OUT or (names and argv[0] != "figs") or not set(names) <= set(FIG_NAMES):
+        sys.exit(f"usage: python diagnostics/v040_q_analysis.py <{' | '.join(PART_OUT)}> (figs [NAME ...], NAME in "
+                 f"{', '.join(FIG_NAMES)})")
     part = argv[0]
-    refuse([OUT_DIR / f for f in PART_OUT[part]])
+    SAVE_ONLY = set(names) if names else None
+    refuse([OUT_DIR / f"{n}.png" for n in names] if names else [OUT_DIR / f for f in PART_OUT[part]])
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     if part == "figs":

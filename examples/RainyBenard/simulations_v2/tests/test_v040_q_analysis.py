@@ -12,6 +12,9 @@ B. Exact stand-ins (Keras models computing the exact Q = kappa Lap b + (gamma/ta
 C. The parts through main() with in-memory stand-ins and synthetic stored references: eval (e < 1e-4 and |beta| < 1e-4
    for the exact model, e = 1 and beta = beta_0 for Q^ = 0), jac, dns (e < 1e-4), the stored-value checks against
    files built from the outputs (differences 0), figs (every figure written), and refusal to overwrite.
+   Added 2026-12-18: figs with names saves only those (the others untouched); Q_kink slope rows with y limits
+   KINK_YLIM, the Q row free; no dagger in the Q_test_errors_bar tick labels; no legend title in Q_errors_by_run;
+   an existing or unknown figure name, and names after another part, are refused.
 Usage (from simulations_v2/): python tests/test_v040_q_analysis.py
 """
 import os
@@ -292,6 +295,42 @@ rc = A.main(["figs"])
 written = [n for n in A.PART_OUT["figs"] if (A.OUT_DIR / n).is_file()]
 check(len(written) == len(A.PART_OUT["figs"]), f"C: figs: {len(written)} of {len(A.PART_OUT['figs'])} figures written "
       f"(layout issues on synthetic data: {A.ISSUES})")
+caught = {}
+_save = A.save
+
+
+def capture(fig, name, dpi=200):
+    if A.SAVE_ONLY is None or name in A.SAVE_ONLY:
+        caught[name] = {"ylim": [ax.get_ylim() for ax in fig.axes],
+                        "xticks": [t_.get_text() for t_ in fig.axes[0].get_xticklabels()],
+                        "legend_title": [lg.get_title().get_text() for lg in fig.legends]}
+    _save(fig, name, dpi)
+
+
+A.save = capture
+others = {n: (A.OUT_DIR / n).stat().st_mtime_ns for n in A.PART_OUT["figs"] if n != "Q_kink.png"}
+(A.OUT_DIR / "Q_kink.png").rename(tmp / "Q_kink_old.png")
+for n in ("Q_test_errors_bar.png", "Q_errors_by_run.png"):
+    (A.OUT_DIR / n).rename(tmp / n)
+    del others[n]
+A.main(["figs", "Q_kink", "Q_test_errors_bar", "Q_errors_by_run"])
+A.save = _save
+check(sorted(caught) == ["Q_errors_by_run", "Q_kink", "Q_test_errors_bar"]
+      and all((A.OUT_DIR / f"{n}.png").is_file() for n in caught)
+      and all((A.OUT_DIR / n).stat().st_mtime_ns == m for n, m in others.items()),
+      "C: figs with names: only the named figures saved, the others untouched")
+yl = caught["Q_kink"]["ylim"]
+check(all(tuple(yl[k]) == A.KINK_YLIM for k in (0, 1, 2, 3)) and tuple(yl[4]) != A.KINK_YLIM,
+      f"C: Q_kink: slope rows (axes 0-3) y limits {A.KINK_YLIM}, Q row free ({tuple(round(v, 3) for v in yl[4])})")
+check(not any("dagger" in s for s in caught["Q_test_errors_bar"]["xticks"]) and len(caught["Q_test_errors_bar"]["xticks"]) == 10,
+      "C: Q_test_errors_bar: no dagger in the 10 tick labels")
+check(caught["Q_errors_by_run"]["legend_title"] == [""], "C: Q_errors_by_run: no legend title")
+for args in (["figs", "Q_kink"], ["figs", "Q_nonexistent"], ["eval", "Q_kink"]):
+    try:
+        A.main(args)
+        check(False, f"C: {args} refused")
+    except SystemExit:
+        check(True, f"C: {args} refused")
 try:
     A.main(["eval"])
     check(False, "C: second eval refused")

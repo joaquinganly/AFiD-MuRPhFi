@@ -5,6 +5,22 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-18  v040/analysis: Q_kink y limits, no dagger in Q_test_errors_bar, no legend title in Q_errors_by_run (user's request)
+-------------------------------------------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-18): Q_kink.png with y limits (-0.1, 22); Q_test_errors_bar.png without the dagger in the
+  x tick labels; Q_errors_by_run.png without the legend title "v040/v041: seed 42 (open ...) ... bar min to max".
+- diagnostics/v040_q_analysis.py: fig_kink sets KINK_YLIM = (-0.1, 22) on the two slope rows (centre slope and patch
+  sum of dQ^/dq; the row of bin means of Q^ and Q, in units of Q, keeps its own limits) and logs the bins of each curve
+  outside them; fig_bar without daggers, its legend line now 'no whisker: one seed (42); *: whitened 3x3 patch';
+  fig_errors without the legend title; part figs takes optional figure names and saves (and refuses to overwrite)
+  only those. Test: 7 new checks (only the named figures saved, others untouched; the y limits; no dagger; no title;
+  refusals), 29 pass (tmp/v040_analysis/test_v040_q_analysis_3.log). Independent review (subagent): no error; the
+  off-axis count also visits the s = 0 vertical line (y in axes fraction 0..1, never counted): kept.
+- Run: python diagnostics/v040_q_analysis.py figs Q_kink Q_test_errors_bar Q_errors_by_run (tmp/v040_analysis/figs_2.log,
+  EXIT 0; layout check: no problems). Previous renders moved to tmp/v040_analysis/old_renders/. Off the new axis
+  (centre-slope row; no patch-sum curve leaves it): v040 Q_wbq 40 of 40 bins, Q_wbqqs 38; v041 Q_wbq 40, Q_wbqqs 29;
+  v035 Q_a (mean of 3 seeds) 21 in each column, its negative centre slope for s > 0 (-1.0 to -2.4) now below -0.1.
+
 2026-12-13  v040/v041 joint Q analysis (diagnostics/v040_q_analysis.py): errors, Jacobians, kink, test runs, figures
 --------------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-13): every analysis done for v035 Q_a and the Q_c networks, on v040 and v041 together;
