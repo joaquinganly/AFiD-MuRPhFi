@@ -54,6 +54,18 @@ Consult the relevant papers before making scientific claims or proposing
 changes to the physical model, numerical methods, or machine-learning
 methodology. Cite the original sources whenever possible.
 
+#### Citation lookup order
+
+When a claim or proposal needs a citation:
+1. Search the user's Zotero library first, through the `zotero` MCP tools.
+2. Search the web only if the library has no source that supports the specific claim, or if a more precise source is needed.
+
+- Check that the source supports the claim (abstract or full text) before citing it; a matching title is not enough.
+- State where each citation was found: Zotero or web.
+- If the Zotero tools are unavailable (they need the Claude desktop app and Zotero open on the user's computer), say so before searching the web.
+- Do the Zotero search in the main session and paste the relevant text into source-check subagent prompts, since by default subagents do not use tools on the user's computer (section 8).
+- Treat the library as read-only: do not add, edit or delete items unless the user asks.
+
 Never infer a document's type, contents, or scientific relevance from
 its filename alone. Inspect the document or its metadata before making
 claims about it.

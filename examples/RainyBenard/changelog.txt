@@ -5,6 +5,13 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
+2026-12-31  CLAUDE.md section 2: citation lookup order (Zotero first, then web)
+-------------------------------------------------------------------------------
+- Asked by the user (2026-12-31): citations are looked up in the user's Zotero library first (zotero MCP tools), and on
+  the web only if the library has no source that supports the claim or a more precise one is needed.
+- Why: the user's own library was not being consulted for citations.
+- Where: CLAUDE.md, section 2, new part "Citation lookup order". No code or data changed.
+
 2026-12-18  v040/analysis: Q_kink y limits, no dagger in Q_test_errors_bar, no legend title in Q_errors_by_run (user's request)
 -------------------------------------------------------------------------------------------------------------------------------
 - Asked by the user (2026-12-18): Q_kink.png with y limits (-0.1, 22); Q_test_errors_bar.png without the dagger in the
