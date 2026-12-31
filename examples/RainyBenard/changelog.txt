@@ -5,10 +5,11 @@ Paths are relative to examples/RainyBenard/ unless they start with src/, tools/ 
 (those are relative to the repository root). Logs in tmp/ are on the Lenovo Legion only.
 
 
-2026-12-31  CLAUDE.md section 2: citation lookup order (Zotero first, then web)
--------------------------------------------------------------------------------
-- Asked by the user (2026-12-31): citations are looked up in the user's Zotero library first (zotero MCP tools), and on
-  the web only if the library has no source that supports the claim or a more precise one is needed.
+2026-12-31  CLAUDE.md section 2: citation lookup order (Zotero, then /references, then web)
+-------------------------------------------------------------------------------------------
+- Asked by the user (2026-12-31): citations are looked up in the user's Zotero library first (zotero MCP tools), then
+  in the PDFs in /references, and on the web only if neither has a source that supports the claim or a more precise
+  one is needed. The /references step was added the same day, since some papers may be missing from Zotero.
 - Why: the user's own library was not being consulted for citations.
 - Where: CLAUDE.md, section 2, new part "Citation lookup order". No code or data changed.
 
